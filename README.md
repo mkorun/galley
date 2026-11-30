@@ -775,6 +775,16 @@ This is a compiler-internal property, not a runtime one: the small number of reg
 
 ## Tests
 
+CI uses the Bun version pinned in `mise.toml`. Run these commands from the repository root.
+
+```sh
+mise install
+mise exec -- bun install --frozen-lockfile
+mise exec -- ./check.sh
+```
+
+With mise activated in your shell (`mise activate`), you can omit the `mise exec --` prefix.
+
 ```bash
 bun test   # unit tests
 ```
