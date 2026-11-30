@@ -1,5 +1,5 @@
-import type { SourceFile, SourceSpan } from './types.js'
-import { invalidTag, span } from './diagnostics.js'
+import type { SourceFile, SourceSpan } from './types.ts'
+import { invalidTag, span } from './diagnostics.ts'
 
 export type TokenKind = 'text' | 'expression' | 'block-open' | 'continuation' | 'block-close' | 'directive' | 'js'
 export interface Token { readonly kind: TokenKind; readonly value: string; readonly valueStart: number; readonly span: SourceSpan }

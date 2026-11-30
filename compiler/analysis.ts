@@ -1,6 +1,6 @@
-import type { SourceSpan } from './types.js'
-import { LOOP_METADATA } from './ast.js'
-import type { LoopMetadata, Expression, IfBranch, SnippetNode, TemplateAst, TemplateNode } from './ast.js'
+import type { SourceSpan } from './types.ts'
+import { LOOP_METADATA } from './ast.ts'
+import type { LoopMetadata, Expression, IfBranch, SnippetNode, TemplateAst, TemplateNode } from './ast.ts'
 
 const collectExpressionMetadata = (expression: Expression, used: Set<LoopMetadata>): void => {
 	if (expression.kind === 'path') {

@@ -1,5 +1,5 @@
-import { eachFamily } from './each-families.js'
-import { strictSourceDigest } from './strict-families.js'
+import { eachFamily } from './each-families.ts'
+import { strictSourceDigest } from './strict-families.ts'
 const [family, mode, ...extra] = process.argv.slice(2)
 if (!['joins', 'moved'].includes(family ?? '') || (mode !== undefined && mode !== '--smoke') || extra.length) throw new Error('usage: bun differential/each-run.ts joins|moved [--smoke]')
 const pins = JSON.parse(await Bun.file(new URL('./pins.json', import.meta.url)).text()) as { strictSources: string }

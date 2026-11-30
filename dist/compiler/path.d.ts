@@ -1,5 +1,5 @@
-import type { PathExpression } from './ast.js';
-import type { SourceSpan } from './types.js';
+import type { PathExpression } from './ast.ts';
+import type { SourceSpan } from './types.ts';
 /** A number the template writes, in brackets or as a literal: without a leading zero, and within Number.MAX_SAFE_INTEGER as written. */
 export declare const checkNumber: (raw: string, at: SourceSpan) => void;
 /** Check every first name after parsing the complete expression. Later property names may contain :, + and -. */

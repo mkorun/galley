@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test'
-import galley, { GalleyDiagnosticError, lint } from '../index.js'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import galley, { GalleyDiagnosticError, lint } from '../index.ts'
 
 const bindings = (name: string) => [
 	`{#each xs as ${name}}{ ${name} }{/each}`,
@@ -13,28 +14,28 @@ test('B1: every binding refuses engine-invalid names and generated globals with 
 	for (const name of ['class', 'new', 'let', 'eval', 'arguments', 'yield', 'implements', 'interface', 'await', 'String', 'Object', 'Array', 'TypeError', 'undefined']) {
 		for (const source of bindings(name)) {
 			const error = await galley(source, { sourceId: 'bindings.chase', allowCode: true }).catch(error => error)
-			expect(error, source).toBeInstanceOf(GalleyDiagnosticError)
-			expect(error.diagnostic.code, source).toBe('G3007')
-			expect(error.message).toContain(name)
-			expect(error.message).toContain('bindings.chase:1:1')
-			expect((await lint(source, { allowCode: true })).some(item => item.code === 'G3007')).toBe(true)
+			assert.ok(error instanceof GalleyDiagnosticError, source)
+			assert.strictEqual(error.diagnostic.code, 'G3007', source)
+			assert.ok(error.message.includes(name))
+			assert.ok(error.message.includes('bindings.chase:1:1'))
+			assert.strictEqual((await lint(source, { allowCode: true })).some(item => item.code === 'G3007'), true)
 		}
 	}
 	for (const name of ['async', 'of', 'from', 'get', 'set', 'constructor']) {
-		for (const source of bindings(name)) expect((await lint(source, { allowCode: true })).some(item => item.severity === 'error')).toBe(false)
+		for (const source of bindings(name)) assert.strictEqual((await lint(source, { allowCode: true })).some(item => item.severity === 'error'), false)
 	}
-	await expect(galley('{@const await = 1}{@js}return await Promise.resolve(1){@js}', { allowCode: true })).rejects.toThrow('G3007')
-	await expect(galley('{#snippet s(Array)}{#each xs as x}{ x }{/each}{/snippet}{@render s(value)}')).rejects.toThrow('G3007')
-	await expect(galley('{#each xs as Object}{#each xs as x}{ x }{/each}{/each}')).rejects.toThrow('G3007')
+	await assert.rejects(galley('{@const await = 1}{@js}return await Promise.resolve(1){@js}', { allowCode: true }), { message: /G3007/ })
+	await assert.rejects(galley('{#snippet s(Array)}{#each xs as x}{ x }{/each}{/snippet}{@render s(value)}'), { message: /G3007/ })
+	await assert.rejects(galley('{#each xs as Object}{#each xs as x}{ x }{/each}{/each}'), { message: /G3007/ })
 })
 
 test('B1: only snippet names bound for JS must pass the binding questions', async () => {
 	for (const name of ['new', 'String', 'undefined']) {
 		const source = `{#snippet ${name}(x)}{ x }{/snippet}{@render ${name}(1)}`
-		expect(await (await galley(source)).render({})).toBe('1')
-		await expect(galley(source + "{@js}return ''{@js}", { allowCode: true })).rejects.toThrow('G3007')
+		assert.strictEqual(await (await galley(source)).render({}), '1')
+		await assert.rejects(galley(source + "{@js}return ''{@js}", { allowCode: true }), { message: /G3007/ })
 	}
-	await expect(galley('{#snippet s(x)}[{ x }]{/snippet}{@const undefined = "LEAK"}{@render s()}')).rejects.toThrow('G3007')
+	await assert.rejects(galley('{#snippet s(x)}[{ x }]{/snippet}{@const undefined = "LEAK"}{@render s()}'), { message: /G3007/ })
 })
 
 test('B1: duplicate declarations report the second source, including expanded partials', async () => {
@@ -47,20 +48,20 @@ test('B1: duplicate declarations report the second source, including expanded pa
 		['{#snippet s(x)}{#snippet x(y)}b{/snippet}{@js}return x(1){@js}{/snippet}{@render s(1)}', '{#snippet x(y)}'],
 	] as const) {
 		const error = await galley(source!, { allowCode: true }).catch(error => error)
-		expect(error, source).toBeInstanceOf(GalleyDiagnosticError)
-		expect(error.diagnostic.code).toBe('G3021')
-		expect(error.diagnostic.span.start).toBe(source!.indexOf(second!))
-		expect((await lint(source!, { allowCode: true })).some(item => item.code === 'G3021')).toBe(true)
+		assert.ok(error instanceof GalleyDiagnosticError, source)
+		assert.strictEqual(error.diagnostic.code, 'G3021')
+		assert.strictEqual(error.diagnostic.span.start, source!.indexOf(second!))
+		assert.strictEqual((await lint(source!, { allowCode: true })).some(item => item.code === 'G3021'), true)
 	}
 	const options = { includes: { import: async () => '{@const a = 1}' } }
 	const error = await galley('{@partial const.sort}{@partial const.sort}', options).catch(error => error)
-	expect(error).toBeInstanceOf(GalleyDiagnosticError)
-	expect(error.diagnostic.code).toBe('G3021')
-	expect(error.diagnostic.span.source.id).toBe('./const.sort')
-	expect(error.message).toContain('const.sort:1:1')
-	expect(error.diagnostic.message).toContain('{@partial const.sort} at <template>:1:1')
-	expect(error.diagnostic.message).toContain('{@partial const.sort} at <template>:1:22')
-	expect(error.diagnostic.help).not.toContain('Rename the second declaration')
+	assert.ok(error instanceof GalleyDiagnosticError)
+	assert.strictEqual(error.diagnostic.code, 'G3021')
+	assert.strictEqual(error.diagnostic.span.source.id, './const.sort')
+	assert.ok(error.message.includes('const.sort:1:1'))
+	assert.ok(error.diagnostic.message.includes('{@partial const.sort} at <template>:1:1'))
+	assert.ok(error.diagnostic.message.includes('{@partial const.sort} at <template>:1:22'))
+	assert.ok(!error.diagnostic.help.includes('Rename the second declaration'))
 })
 
 test('B1: inner constants shadow parameters and loop items; unscripted snippets have no JS binding', async () => {
@@ -73,7 +74,7 @@ test('B1: inner constants shadow parameters and loop items; unscripted snippets 
 		['{@const a = 1}{#each empty as x}{:else}{@const a = 2}{ a }{/each}{ a }', '21'],
 		['{#snippet s()}outer{/snippet}{@const s = 1}{#if value}{#snippet s()}inner{/snippet}{@js}return s(){@js}{/if}{ s }', 'inner1'],
 		['{ missing ?? value }', 'V'],
-	]) expect(await (await galley(source!, { allowCode: true })).render({ xs: [1], value: 'V' })).toBe(output!)
+	]) assert.strictEqual(await (await galley(source!, { allowCode: true })).render({ xs: [1], value: 'V' }), output!)
 })
 
 
@@ -81,7 +82,7 @@ test('B1: an engine failure other than invalid binding syntax is not hidden', as
 	const original = globalThis.Function
 	try {
 		globalThis.Function = function () { throw new EvalError('engine unavailable') } as unknown as FunctionConstructor
-		await expect(lint('{@const uncachedEngineFailure = 1}')).rejects.toThrow('engine unavailable')
+		await assert.rejects(lint('{@const uncachedEngineFailure = 1}'), { message: /engine unavailable/ })
 	} finally { globalThis.Function = original }
 })
 
@@ -92,6 +93,6 @@ test('B1: binding answers are cached per name across lint calls', async () => {
 	try {
 		globalThis.Function = function (...args: string[]) { questions++; return original(...args) } as FunctionConstructor
 		for (let i = 0; i < 3; i++) await lint('{@const cachedBindingAnswer = 1}')
-		expect(questions).toBe(1)
+		assert.strictEqual(questions, 1)
 	} finally { globalThis.Function = original }
 })

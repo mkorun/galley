@@ -1,4 +1,4 @@
-import { locate } from './diagnostics.js';
+import { locate } from "./diagnostics.js";
 /** One conversion contract for output and the built-in filters. */
 let warnOnFailure = false;
 export const stringify = (value, debug = warnOnFailure) => {

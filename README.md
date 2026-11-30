@@ -13,6 +13,8 @@ Svelte-inspired template engine that compiles templates once into native JS func
 
 ## Installation
 
+Use Bun or Node.js 24.18.0 or later.
+
 ```bash
 bun add @mkorun/galley
 # or
@@ -23,11 +25,12 @@ npm install @mkorun/galley
 
 ```typescript
 import galley from '@mkorun/galley'
+import { readFile } from 'node:fs/promises'
 
 // Compile once (e.g. at build start)
 const tpl = await galley(templateSource, {
   includes: {
-    import: (path: string) => Bun.file(path).text(),
+    import: (path: string) => readFile(path, 'utf-8'),
     basedir: './templates',
   },
 })
@@ -775,7 +778,8 @@ This is a compiler-internal property, not a runtime one: the small number of reg
 
 ## Tests
 
-CI uses the Bun version pinned in `mise.toml`. Run these commands from the repository root.
+CI uses the Bun and Node.js versions pinned in `mise.toml` and also checks a newer Node.js release on Linux.
+Run these commands from the repository root.
 
 ```sh
 mise install
@@ -785,9 +789,23 @@ mise exec -- ./check.sh
 
 With mise activated in your shell (`mise activate`), you can omit the `mise exec --` prefix.
 
-```bash
-bun test   # unit tests
+Bun and Node share the TypeScript suite. Node.js 24.18.0 or later runs these `.ts` files directly with built-in type
+stripping.
+
+```sh
+bun test
+node --test --test-concurrency=1 'tests/*.test.ts'
 ```
+
+Five cases run only on Bun because they exercise the browser oracle's Bun-specific entry points in process.
+
+| File | Bun-only case |
+|------|---------------|
+| `differential.test.ts` | required Chromium differential and committed corpus replay |
+| `differential.test.ts` | strict differential families run real compile, render and fresh Chromium frames on the smoke domains |
+| `each-differential.test.ts` | B2: each-else smoke families compile, render and observe real Chromium pages |
+| `pieces-differential.test.ts` | B3: pieces smoke observes real Chromium lists and catches a missing separator restart |
+| `rule17-differential.test.ts` | B7a: the rule 17 family checks all contexts, call paths and source seams in Chromium |
 
 | File | Coverage |
 |------|----------|

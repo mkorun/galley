@@ -1,4 +1,4 @@
-import type { SourceSpan } from './types.js';
+import type { SourceSpan } from './types.ts';
 /**
  * @experimental The AST is exported for lint/editor tooling, but its exact
  * shape is not covered by Galley's 0.x compatibility promise yet.

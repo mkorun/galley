@@ -1,7 +1,7 @@
-import { LOOP_METADATA } from './ast.js'
-import type { LoopMetadata, Expression, TemplateAst, TemplateNode } from './ast.js'
-import { locate } from './diagnostics.js'
-import type { Diagnostic, FilterMap, SourceSpan } from './types.js'
+import { LOOP_METADATA } from './ast.ts'
+import type { LoopMetadata, Expression, TemplateAst, TemplateNode } from './ast.ts'
+import { locate } from './diagnostics.ts'
+import type { Diagnostic, FilterMap, SourceSpan } from './types.ts'
 
 /** Names used by generated runtime calls must not be shadowed by template declarations. */
 const GENERATED_GLOBALS = new Set(['String', 'Object', 'Array', 'TypeError', 'undefined'])

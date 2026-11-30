@@ -1,5 +1,5 @@
-import type { Expression } from './ast.js';
-import type { SourceSpan } from './types.js';
+import type { Expression } from './ast.ts';
+import type { SourceSpan } from './types.ts';
 /** Pipe and snippet arguments share one top-level comma splitter and retain each argument's source. */
 export declare const parseArguments: (raw: string, at: SourceSpan, owner: string) => Expression[];
 export declare const checkRoots: (expression: Expression) => void;

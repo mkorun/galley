@@ -1,5 +1,5 @@
-import type { TemplateAst } from './ast.js';
-import type { SourceSpan } from './types.js';
+import type { TemplateAst } from './ast.ts';
+import type { SourceSpan } from './types.ts';
 export interface GeneratedProgram {
     readonly body: string;
     readonly async: boolean;

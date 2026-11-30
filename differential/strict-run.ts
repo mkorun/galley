@@ -1,4 +1,4 @@
-import { strictFamilies, strictSourceDigest } from './strict-families.js'
+import { strictFamilies, strictSourceDigest } from './strict-families.ts'
 
 const args = process.argv.slice(2)
 const full = args.length === 0

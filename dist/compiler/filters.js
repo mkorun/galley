@@ -1,4 +1,4 @@
-import util from '../util.js';
+import util from "../util.js";
 /** Snapshot the functions once; render never consults the caller's mutable registry. */
 export const filterRegistry = (options) => {
     if ('knownFilters' in options)

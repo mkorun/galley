@@ -1,5 +1,5 @@
-import type { TextNode } from './ast.js';
-import type { SourceSpan } from './types.js';
+import type { TextNode } from './ast.ts';
+import type { SourceSpan } from './types.ts';
 /** Literal runs retain their source positions across lexer removals and strip. */
 export declare const textSpans: (node: TextNode) => readonly SourceSpan[];
 export declare const textPosition: (node: TextNode, offset: number) => SourceSpan;

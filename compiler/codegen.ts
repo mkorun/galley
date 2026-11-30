@@ -1,6 +1,6 @@
-import type { LoopMetadata, Expression, HtmlSlot, PathExpression, TemplateAst, TemplateNode, TextNode, ValueRecord } from './ast.js'
-import type { SourceSpan } from './types.js'
-import { fail } from './diagnostics.js'
+import type { LoopMetadata, Expression, HtmlSlot, PathExpression, TemplateAst, TemplateNode, TextNode, ValueRecord } from './ast.ts'
+import type { SourceSpan } from './types.ts'
+import { fail } from './diagnostics.ts'
 
 export interface GeneratedProgram { readonly body: string; readonly async: boolean; readonly places: readonly SourceSpan[] }
 

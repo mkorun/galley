@@ -1,111 +1,110 @@
-import { describe, expect, test } from 'bun:test'
-import { render } from './helpers'
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+import { render } from './helpers.ts'
 
 describe('escaped output — { expr }', () => {
 	test('numeric dot segments are malformed tags', async () => {
-		await expect(render('{ items.0.name }', { items: [{ name: 'x' }] })).rejects.toThrow('G3019')
+		await assert.rejects(render('{ items.0.name }', { items: [{ name: 'x' }] }), { message: /G3019/ })
 	})
 
 	test('U+2028 and U+2029 in literal template text compile safely', async () => {
-		expect(await render('a\u2028b\u2029c', {})).toBe('a\u2028b\u2029c')
+		assert.strictEqual(await render('a\u2028b\u2029c', {}), 'a\u2028b\u2029c')
 	})
 
 	test('simple path', async () => {
-		expect(await render('{ title }', { title: 'Hello' })).toBe('Hello')
+		assert.strictEqual(await render('{ title }', { title: 'Hello' }), 'Hello')
 	})
 
 	test('nested path', async () => {
-		expect(await render('{ meta.title }', { meta: { title: 'Nested' } })).toBe('Nested')
+		assert.strictEqual(await render('{ meta.title }', { meta: { title: 'Nested' } }), 'Nested')
 	})
 
 	test('HTML characters are escaped', async () => {
-		expect(await render('{ title }', { title: '<b>Test & "quoted"</b>' }))
-			.toBe('&lt;b&gt;Test &amp; &quot;quoted&quot;&lt;/b&gt;')
+		assert.strictEqual(await render('{ title }', { title: '<b>Test & "quoted"</b>' }), '&lt;b&gt;Test &amp; &quot;quoted&quot;&lt;/b&gt;')
 	})
 
 	// 0.1.0 escaped only strings: an array or object from the data reached the HTML as it was
 	test('arrays, objects and other values are escaped as their string form', async () => {
 		const evil = '</title><script>alert(1)</script>'
-		expect(await render('{ v }', { v: [evil, 'b'] })).toBe('&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;,b')
-		expect(await render('{ v }', { v: { toString: () => evil } })).toBe('&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;')
-		expect(await render('{ v ?? "x" }', { v: [evil] })).not.toContain('<script')
-		expect(await render('{ v | first }', { v: [[evil]] })).not.toContain('<script')
-		expect(await render('{ v }', { v: true })).toBe('true')
+		assert.strictEqual(await render('{ v }', { v: [evil, 'b'] }), '&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;,b')
+		assert.strictEqual(await render('{ v }', { v: { toString: () => evil } }), '&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;')
+		assert.ok(!(await render('{ v ?? "x" }', { v: [evil] })).includes('<script'))
+		assert.ok(!(await render('{ v | first }', { v: [[evil]] })).includes('<script'))
+		assert.strictEqual(await render('{ v }', { v: true }), 'true')
 	})
 
 	test('apostrophe is escaped', async () => {
-		expect(await render("{ title }", { title: "it's" })).toBe('it&apos;s')
+		assert.strictEqual(await render("{ title }", { title: "it's" }), 'it&apos;s')
 	})
 
 	test('undefined path outputs empty string', async () => {
-		expect(await render('{ meta.missing }', { meta: {} })).toBe('')
+		assert.strictEqual(await render('{ meta.missing }', { meta: {} }), '')
 	})
 
 	test('null value outputs empty string', async () => {
-		expect(await render('{ val }', { val: null })).toBe('')
+		assert.strictEqual(await render('{ val }', { val: null }), '')
 	})
 
 	test('numeric value outputs as string', async () => {
-		expect(await render('{ count }', { count: 42 })).toBe('42')
+		assert.strictEqual(await render('{ count }', { count: 42 }), '42')
 	})
 
 	test('?? fallback used when value is undefined', async () => {
-		expect(await render("{ meta.title ?? 'Fallback' }", { meta: {} })).toBe('Fallback')
+		assert.strictEqual(await render("{ meta.title ?? 'Fallback' }", { meta: {} }), 'Fallback')
 	})
 
 	test('?? fallback not used when value is present', async () => {
-		expect(await render("{ meta.title ?? 'Fallback' }", { meta: { title: 'Real' } })).toBe('Real')
+		assert.strictEqual(await render("{ meta.title ?? 'Fallback' }", { meta: { title: 'Real' } }), 'Real')
 	})
 
 	test('bracket notation for keys with colon', async () => {
-		expect(await render('{ meta.og:title }', { meta: { 'og:title': 'OG Title' } })).toBe('OG Title')
+		assert.strictEqual(await render('{ meta.og:title }', { meta: { 'og:title': 'OG Title' } }), 'OG Title')
 	})
 
 	test('array index access', async () => {
-		expect(await render('{ tags[0] }', { tags: ['first', 'second'] })).toBe('first')
+		assert.strictEqual(await render('{ tags[0] }', { tags: ['first', 'second'] }), 'first')
 	})
 
 	test('expression in attribute', async () => {
-		expect(await render('<a href="{ url }">link</a>', { url: '/path/' }))
-			.toBe('<a href="/path/">link</a>')
+		assert.strictEqual(await render('<a href="{ url }">link</a>', { url: '/path/' }), '<a href="/path/">link</a>')
 	})
 
 	test('CSS-like content requires escaped opening braces', async () => {
-		await expect(render('<style>.btn {margin: 0}</style>')).rejects.toThrow('G3019')
-		expect(await render('<style>.btn \\{margin: 0}</style>')).toBe('<style>.btn {margin: 0}</style>')
+		await assert.rejects(render('<style>.btn {margin: 0}</style>'), { message: /G3019/ })
+		assert.strictEqual(await render('<style>.btn \\{margin: 0}</style>'), '<style>.btn {margin: 0}</style>')
 	})
 
 	test('no-space variant also works', async () => {
-		expect(await render('{title}', { title: 'NoSpace' })).toBe('NoSpace')
+		assert.strictEqual(await render('{title}', { title: 'NoSpace' }), 'NoSpace')
 	})
 
 	test('deeply nested path (a.b.c)', async () => {
-		expect(await render('{ a.b.c }', { a: { b: { c: 'deep' } } })).toBe('deep')
+		assert.strictEqual(await render('{ a.b.c }', { a: { b: { c: 'deep' } } }), 'deep')
 	})
 
 	test('deeply undefined path returns empty string', async () => {
-		expect(await render('{ a.b.c }', {})).toBe('')
+		assert.strictEqual(await render('{ a.b.c }', {}), '')
 	})
 
 	test('property with hyphen (data-value) via bracket notation', async () => {
-		expect(await render('{ meta.data-value }', { meta: { 'data-value': '42' } })).toBe('42')
+		assert.strictEqual(await render('{ meta.data-value }', { meta: { 'data-value': '42' } }), '42')
 	})
 
 	test('double spaces inside delimiters are trimmed', async () => {
-		expect(await render('{  title  }', { title: 'Hello' })).toBe('Hello')
+		assert.strictEqual(await render('{  title  }', { title: 'Hello' }), 'Hello')
 	})
 
 	describe('individual HTML escape chars', () => {
 		test('escapes &', async () => {
-			expect(await render('{ val }', { val: 'a & b' })).toBe('a &amp; b')
+			assert.strictEqual(await render('{ val }', { val: 'a & b' }), 'a &amp; b')
 		})
 
 		test('escapes <', async () => {
-			expect(await render('{ val }', { val: '<script>' })).toBe('&lt;script&gt;')
+			assert.strictEqual(await render('{ val }', { val: '<script>' }), '&lt;script&gt;')
 		})
 
 		test('escapes "', async () => {
-			expect(await render('{ val }', { val: '"quoted"' })).toBe('&quot;quoted&quot;')
+			assert.strictEqual(await render('{ val }', { val: '"quoted"' }), '&quot;quoted&quot;')
 		})
 	})
 

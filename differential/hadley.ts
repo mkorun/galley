@@ -1,10 +1,12 @@
-import { join, sep } from 'node:path'
+import { glob, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { join, relative, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import galley, { type CompileOptions } from '../index.js'
+import galley, { type CompileOptions } from '../index.ts'
 import corpus from './HADLEY-TEMPLATES.json' with { type: 'json' }
 
 interface Collection { name: string; files: Record<string, string>; outputs: Record<string, string> }
-const digest = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex')
+const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 
 /** Replay hadley's entry selection and include resolver against the branch's pre-change generated code. */
 export const measureHadley = async (collections: readonly Collection[] = corpus.collections, reference?: typeof galley) => {
@@ -44,8 +46,9 @@ export const normalizeTemplatePath = (path: string, separator = sep) => path.rep
 /** Read only template files; external collections and their generated code are never recorded. */
 const readCollections = async (root: string): Promise<Collection[]> => {
 	const paths: string[] = []
-	for await (const path of new Bun.Glob('**/templates/**/*.{chase,sort}').scan(root)) {
-		paths.push(normalizeTemplatePath(path))
+	const patterns = ['**/templates/**/*.chase', '**/templates/**/*.sort']
+	for await (const entry of glob(patterns, { cwd: root, withFileTypes: true })) {
+		if (entry.isFile()) paths.push(normalizeTemplatePath(relative(root, join(entry.parentPath, entry.name))))
 	}
 	if (!paths.length) throw new Error(`No template collections in ${root}`)
 	const collections = new Map<string, Collection>()
@@ -54,7 +57,7 @@ const readCollections = async (root: string): Promise<Collection[]> => {
 		const name = parts.slice(0, split).join('/'), file = parts.slice(split).join('/')
 		let collection = collections.get(name)
 		if (!collection) { collection = { name, files: {}, outputs: {} }; collections.set(name, collection) }
-		collection.files[file] = await Bun.file(join(root, path)).text()
+		collection.files[file] = await readFile(join(root, path), 'utf8')
 	}
 	return [...collections.values()]
 }

@@ -2,11 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { runChromium } from './chromium.js'
-import galley from '../index.js'
-import { browserPage, readBrowserOutput } from './browser.js'
-import { decode, encode, extend, generate, SEED, type Fixture } from './model.js'
-import { violations, type Result } from './oracle.js'
+import { runChromium } from './chromium.ts'
+import galley from '../index.ts'
+import { browserPage, readBrowserOutput } from './browser.ts'
+import { decode, encode, extend, generate, SEED, type Fixture } from './model.ts'
+import { violations, type Result } from './oracle.ts'
 
 const args = process.argv.slice(2)
 if (args.length && (args.length !== 1 || args[0] !== '--record')) throw new Error('usage: bun differential/run.ts [--record]')

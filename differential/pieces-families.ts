@@ -1,9 +1,9 @@
-import galley, { GalleyDiagnosticError, parse } from '../index.js'
-import { readContexts } from '../compiler/context.js'
-import { forbidden } from './oracle.js'
-import { observeStrict, type BrowserCase } from './strict-browser.js'
-import { valuePlaces, placementFailures } from './strict-families.js'
-import { candidates } from './srcset.js'
+import galley, { GalleyDiagnosticError, parse } from '../index.ts'
+import { readContexts } from '../compiler/context.ts'
+import { forbidden } from './oracle.ts'
+import { observeStrict, type BrowserCase } from './strict-browser.ts'
+import { valuePlaces, placementFailures } from './strict-families.ts'
+import { candidates } from './srcset.ts'
 
 const PAYLOADS = ['javascript:M1=1 N1=2', '/ok.png 1x, javascript:M1=1 N1=2', '/ok.png,javascript:M1=1 N1=2', 'script:M1=1 N1=2']
 const RAW_REFERENCE = '&#44;&#32;'
@@ -21,7 +21,7 @@ export const piecesSources = (): string[] => {
 }
 
 /** Compile, render and observe each list; smoke mode samples forty evenly spaced sources. */
-export const piecesFamily = async (full: boolean) => {
+export const piecesFamily = async (full: boolean, { observe = observeStrict, compile = galley } = {}) => {
 	const all = piecesSources()
 	const sources = full ? all : Array.from({ length: 40 }, (_, index) => all[Math.floor(index * all.length / 40)]!)
 	const refusals: Record<string, number> = {}
@@ -29,7 +29,7 @@ export const piecesFamily = async (full: boolean) => {
 	let accepted = 0, rendered = 0, stopped = 0
 	for (const [index, source] of sources.entries()) {
 		let template: Awaited<ReturnType<typeof galley>>
-		try { template = await galley(source) }
+		try { template = await compile(source) }
 		catch (error) {
 			if (!(error instanceof GalleyDiagnosticError)) throw error
 			refusals[error.diagnostic.code] = (refusals[error.diagnostic.code] ?? 0) + 1
@@ -58,7 +58,7 @@ export const piecesFamily = async (full: boolean) => {
 	}
 	const failures: { id: string; detail: string }[] = []
 	let listsWithMarker = 0
-	for (const result of await observeStrict(cases)) {
+	for (const result of await observe(cases)) {
 		for (const detail of placementFailures(result.places, expected.get(result.id)!)) failures.push({ id: result.id, detail })
 		if (result.urls.some(forbidden)) failures.push({ id: result.id, detail: 'forbidden URL carrying marker' })
 		for (const list of result.lists) {

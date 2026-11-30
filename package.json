@@ -14,7 +14,7 @@
 		"url": "https://github.com/mkorun/galley/issues"
 	},
 	"engines": {
-		"node": ">=18.0.0"
+		"node": ">=24.18.0"
 	},
 	"sideEffects": false,
 	"publishConfig": {
@@ -45,6 +45,6 @@
 	},
 	"keywords": ["template", "template-engine", "html", "ssg", "chase"],
 	"devDependencies": {
-		"typescript": "^5.0.0"
+		"typescript": "^5.8.0"
 	}
 }

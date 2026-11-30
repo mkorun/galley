@@ -1,5 +1,5 @@
-import { piecesFamily } from './pieces-families.js'
-import { strictSourceDigest } from './strict-families.js'
+import { piecesFamily } from './pieces-families.ts'
+import { strictSourceDigest } from './strict-families.ts'
 const [family, mode, ...extra] = process.argv.slice(2)
 if (family !== 'pieces' || (mode !== undefined && mode !== '--smoke') || extra.length) throw new Error('usage: bun differential/attribute-run.ts pieces [--smoke]')
 const pins = JSON.parse(await Bun.file(new URL('./pins.json', import.meta.url)).text()) as { strictSources: string }

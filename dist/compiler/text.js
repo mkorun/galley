@@ -1,4 +1,4 @@
-import { span } from './diagnostics.js';
+import { span } from "./diagnostics.js";
 /** Literal runs retain their source positions across lexer removals and strip. */
 export const textSpans = (node) => node.sourceSpans ?? [node.span];
 export const textPosition = (node, offset) => {

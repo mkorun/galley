@@ -1,7 +1,7 @@
-import type { BinaryExpression, Expression, LiteralExpression, PipeCall, PipeExpression, UnaryExpression } from './ast.js'
-import { failSyntax, span } from './diagnostics.js'
-import { checkNumber, checkPathRoots, parsePath } from './path.js'
-import type { SourceSpan } from './types.js'
+import type { BinaryExpression, Expression, LiteralExpression, PipeCall, PipeExpression, UnaryExpression } from './ast.ts'
+import { failSyntax, span } from './diagnostics.ts'
+import { checkNumber, checkPathRoots, parsePath } from './path.ts'
+import type { SourceSpan } from './types.ts'
 
 type Operator = BinaryExpression['operator']
 const PRECEDENCE: Readonly<Record<Operator, number>> = { '??': 1, '||': 2, '&&': 3, '===': 4, '!==': 4, '>': 4, '<': 4, '>=': 4, '<=': 4 }

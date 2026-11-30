@@ -1,10 +1,11 @@
-import galley, { GalleyDiagnosticError, parse } from '../index.js'
-import { readContexts } from '../compiler/context.js'
-import { forbidden } from './oracle.js'
-import { randomSources, RANDOM_RUNS } from './random.js'
-import { observeStrict, type BrowserCase } from './strict-browser.js'
-import { valuePlaces, placementFailures } from './strict-families.js'
-import { MOVED_INDICES, MOVED_DIGEST } from './each-moved.js'
+import { createHash } from 'node:crypto'
+import galley, { GalleyDiagnosticError, parse } from '../index.ts'
+import { readContexts } from '../compiler/context.ts'
+import { forbidden } from './oracle.ts'
+import { randomSources, RANDOM_RUNS } from './random.ts'
+import { observeStrict, type BrowserCase } from './strict-browser.ts'
+import { valuePlaces, placementFailures } from './strict-families.ts'
+import { MOVED_INDICES, MOVED_DIGEST } from './each-moved.ts'
 
 const MARKER = 'javascript:M1=1 N1=2'
 
@@ -22,25 +23,25 @@ const joins = (): string[] => {
 }
 
 /** Keep the exact pre-feature population without carrying an old compiler in the repository. */
-export const eachSources = (family: string): string[] => {
+export const eachSources = (family: string, generate = randomSources): string[] => {
 	if (family === 'joins') return joins()
 	if (family !== 'moved') throw new Error(`Unknown each-else family ${family}`)
 	const sources = RANDOM_RUNS.flatMap((settings, familyIndex) => {
-		const generated = randomSources(settings.alphabet, settings.seed, settings.count)
+		const generated = generate(settings.alphabet, settings.seed, settings.count)
 		return MOVED_INDICES[familyIndex]!.map(index => {
 			const source = generated[index]
 			if (source === undefined) throw new Error(`Missing moved source ${settings.alphabet}-${index}`)
 			return source
 		})
 	})
-	const digest = new Bun.CryptoHasher('sha256')
+	const digest = createHash('sha256')
 	for (const source of sources) digest.update(source + '\0')
 	if (sources.length !== 3733 || digest.update('').digest('hex') !== MOVED_DIGEST) throw new Error('Pinned moved sources changed')
 	return sources
 }
 
 /** The prototype's joins and moved campaigns; smoke mode samples forty evenly spaced sources per family. */
-export const eachFamily = async (family: string, full: boolean) => {
+export const eachFamily = async (family: string, full: boolean, observe = observeStrict) => {
 	const all = eachSources(family)
 	const sources = full ? all : Array.from({ length: 40 }, (_, index) => all[Math.floor(index * all.length / 40)]!)
 	const refusals: Record<string, number> = {}
@@ -75,7 +76,7 @@ export const eachFamily = async (family: string, full: boolean) => {
 		}
 	}
 	const failures: { id: string; detail: string }[] = []
-	for (const result of await observeStrict(cases)) {
+	for (const result of await observe(cases)) {
 		for (const detail of placementFailures(result.places, expected.get(result.id)!)) failures.push({ id: result.id, detail })
 		if (result.urls.some(forbidden)) failures.push({ id: result.id, detail: 'forbidden URL carrying marker' })
 	}

@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test'
-import galley, { GalleyDiagnosticError, lint } from '../index.js'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import galley, { GalleyDiagnosticError, lint } from '../index.ts'
 
 test('G-40: lint visits filter arguments and declaration expressions', async () => {
 	for (const source of [
@@ -10,41 +11,41 @@ test('G-40: lint visits filter arguments and declaration expressions', async () 
 		'{#snippet s()}{ x | missing }{/snippet}{@render s()}',
 	]) {
 		const diagnostics = await lint(source, { filters: { known: (value: unknown) => value } })
-		expect(diagnostics.map(d => d.code), source).toEqual(['G3001'])
-		expect(diagnostics[0]?.message).toContain('missing')
+		assert.deepStrictEqual(diagnostics.map(d => d.code), ['G3001'], source)
+		assert.ok(diagnostics[0]?.message.includes('missing'))
 	}
-	expect(await lint('{ x | known }', { filters: { known: (value: unknown) => value } })).toEqual([])
+	assert.deepStrictEqual(await lint('{ x | known }', { filters: { known: (value: unknown) => value } }), [])
 })
 
 test('G-40: lint resolves snippets through partial scopes and suppresses duplicate unused warnings', async () => {
 	const options = { includes: { import: async () => '{#snippet s()}x{/snippet}{@render s()}' } }
-	expect(await lint('{@partial p.sort}', options)).toEqual([])
+	assert.deepStrictEqual(await lint('{@partial p.sort}', options), [])
 	const duplicates = await lint('{#snippet s()}x{/snippet}{#snippet s()}y{/snippet}')
-	expect(duplicates.map(d => d.code)).toEqual(['G3003', 'G3006'])
-	expect(await lint('{#snippet s()}x{/snippet}{@render s()}')).toEqual([])
+	assert.deepStrictEqual(duplicates.map(d => d.code), ['G3003', 'G3006'])
+	assert.deepStrictEqual(await lint('{#snippet s()}x{/snippet}{@render s()}'), [])
 })
 
 test('G-40: compile and lint preserve async flags and debug output', async () => {
 	for (const allowCode of [false, true]) {
 		const template = await galley('text', { allowCode, debug: true })
-		expect(template.async).toBe(allowCode)
-		expect(template.source).toContain('[galley] AST compiler debug output')
-		if (allowCode) expect(template.render({})).toBeInstanceOf(Promise)
+		assert.strictEqual(template.async, allowCode)
+		assert.ok(template.source.includes('[galley] AST compiler debug output'))
+		if (allowCode) assert.ok(template.render({}) instanceof Promise)
 	}
 })
 
 test('G-40: reserved names diagnose declarations and partial declarations share their enclosing scope', async () => {
-	expect((await lint('{@render String()}')).map(d => d.code)).toEqual(['G3005'])
+	assert.deepStrictEqual((await lint('{@render String()}')).map(d => d.code), ['G3005'])
 	const options = { includes: { import: async () => '{#snippet s()}inner{/snippet}{@render s()}' } }
-	expect((await lint('{#snippet s()}outer{/snippet}{@partial p.sort}', options)).map(d => d.code)).toEqual(['G3003'])
+	assert.deepStrictEqual((await lint('{#snippet s()}outer{/snippet}{@partial p.sort}', options)).map(d => d.code), ['G3003'])
 })
 
 test('lint and compile report the same G3014 message after stripping trailing whitespace', async () => {
 	const source = '<p>a < b</p> '
 	const diagnostics = await lint(source, { strip: true })
-	expect(diagnostics.map(item => item.code)).toEqual(['G3014'])
+	assert.deepStrictEqual(diagnostics.map(item => item.code), ['G3014'])
 	const error = await galley(source, { strip: true }).then(() => undefined, error => error)
-	expect(error).toBeInstanceOf(GalleyDiagnosticError)
-	expect(error.diagnostic.code).toBe('G3014')
-	expect(diagnostics[0]!.message).toBe(error.diagnostic.message)
+	assert.ok(error instanceof GalleyDiagnosticError)
+	assert.strictEqual(error.diagnostic.code, 'G3014')
+	assert.strictEqual(diagnostics[0]!.message, error.diagnostic.message)
 })

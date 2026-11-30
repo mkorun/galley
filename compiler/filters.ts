@@ -1,5 +1,5 @@
-import util from '../util.js'
-import type { FilterFunction, FilterMap, LintOptions } from './types.js'
+import util from '../util.ts'
+import type { FilterFunction, FilterMap, LintOptions } from './types.ts'
 
 /** Snapshot the functions once; render never consults the caller's mutable registry. */
 export const filterRegistry = (options: LintOptions): FilterMap => {

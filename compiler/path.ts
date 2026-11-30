@@ -1,6 +1,6 @@
-import type { PathExpression, PathSegment } from './ast.js'
-import { fail, failSyntax, span } from './diagnostics.js'
-import type { SourceSpan } from './types.js'
+import type { PathExpression, PathSegment } from './ast.ts'
+import { fail, failSyntax, span } from './diagnostics.ts'
+import type { SourceSpan } from './types.ts'
 
 const isStart = (code: number): boolean =>
 	(code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 36

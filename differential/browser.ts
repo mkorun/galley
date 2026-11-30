@@ -1,5 +1,5 @@
-import type { Fixture } from './model.js'
-import type { Observation } from './oracle.js'
+import type { Fixture } from './model.ts'
+import type { Observation } from './oracle.ts'
 
 /** A fresh iframe for each fixture, keeps scripting enabled for tokenization; CSP blocks all script execution and resource loads. */
 export const browserPage = (fixtures: readonly Fixture[]): string => `<!doctype html><meta charset="utf-8"><pre id="result"></pre><script>

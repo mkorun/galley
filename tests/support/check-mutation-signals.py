@@ -1,5 +1,6 @@
 """Send supported signals to the real driver while its baseline child is running in the copy."""
 from pathlib import Path
+from runpy import run_path
 from textwrap import dedent
 import json
 import os
@@ -15,6 +16,7 @@ if os.name == 'nt':
     print('Real-signal checks skipped on Windows; portable handler and cleanup tests run in check-mutation-driver.py')
     raise SystemExit(0)
 
+copy_files = run_path(str(root / 'tests/mutate-context.py'))['COPY_FILES']
 signals = [name for name in ['SIGINT', 'SIGTERM', 'SIGHUP'] if hasattr(signal, name)]
 for signal_name in signals:
     signum = getattr(signal, signal_name)
@@ -22,7 +24,7 @@ for signal_name in signals:
         fixture = Path(directory)
         for name in ['compiler', 'tests/support', 'differential', 'node_modules', 'bin']:
             (fixture / name).mkdir(parents=True)
-        for name in ['index.ts', 'types.ts', 'util.ts', 'bunfig.toml', 'tsconfig.json', 'check.sh', 'differential/corpus.json', 'differential/pins.json']:
+        for name in [*copy_files, 'differential/corpus.json', 'differential/pins.json']:
             (fixture / name).write_text('input')
         shutil.copyfile(root / 'tests/mutate-context.py', fixture / 'tests/mutate-context.py')
         (fixture / 'tests/support/mutation-equivalents.json').write_text('{}')

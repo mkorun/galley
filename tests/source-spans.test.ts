@@ -1,25 +1,26 @@
-import { expect, test } from 'bun:test'
-import galley, { GalleyDiagnosticError, lint, parse } from '../index.js'
-import type { SourceSpan } from '../index.js'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import galley, { GalleyDiagnosticError, lint, parse } from '../index.ts'
+import type { SourceSpan } from '../index.ts'
 
 const sourceId = 'spans.chase'
 const checkSpan = (at: SourceSpan, text: string, start: number, value: string) => {
-	expect(at).toEqual({ source: { id: sourceId, text }, start, end: start + value.length })
-	expect(text.slice(at.start, at.end)).toBe(value)
+	assert.deepStrictEqual(at, { source: { id: sourceId, text }, start, end: start + value.length })
+	assert.strictEqual(text.slice(at.start, at.end), value)
 }
 const runtimeError = async (text: string, start: number, value: string, data: object = {}, options = {}) => {
 	const template = await galley(text, { strictUndefined: true, sourceId, ...options })
 	const lines = text.slice(0, start).split('\n')
 	try { await template.render(data); throw new Error('Expected G5002') }
-	catch (error) { expect((error as Error).message).toBe(`G5002: ${value} is undefined at ${sourceId}:${lines.length}:${lines.at(-1)!.length + 1}`) }
+	catch (error) { assert.strictEqual((error as Error).message, `G5002: ${value} is undefined at ${sourceId}:${lines.length}:${lines.at(-1)!.length + 1}`) }
 }
 const compileError = async (text: string, code: string, start: number, value: string) => {
 	const diagnostics = await lint(text, { sourceId })
-	expect(diagnostics[0]!.code).toBe(code)
+	assert.strictEqual(diagnostics[0]!.code, code)
 	checkSpan(diagnostics[0]!.span, text, start, value)
 	const error = await galley(text, { sourceId }).catch(error => error)
-	expect(error).toBeInstanceOf(GalleyDiagnosticError)
-	expect(error.diagnostic).toEqual(diagnostics[0])
+	assert.ok(error instanceof GalleyDiagnosticError)
+	assert.deepStrictEqual(error.diagnostic, diagnostics[0])
 }
 
 test('const values follow the equals sign, even when the binding repeats their text', async () => {
@@ -72,14 +73,14 @@ test('if and else-if conditions retain repeated keyword paths and operator opera
 		const node = parse({ id: sourceId, text }).children[0]!
 		if (node.kind !== 'if') throw new Error('Expected if')
 		checkSpan(node.branches[0]!.condition!.span, text, prefix.length, name)
-		expect((await galley(text, { strictUndefined: true })).render({ [name]: true })).toBe('yes')
+		assert.strictEqual((await galley(text, { strictUndefined: true })).render({ [name]: true }), 'yes')
 	}
 	for (const name of ['else', 'if', 'e']) {
 		const prefix = '{#if no}no{:else if \t ', text = prefix + name + '}yes{:else}no{/if}'
 		const node = parse({ id: sourceId, text }).children[0]!
 		if (node.kind !== 'if') throw new Error('Expected if')
 		checkSpan(node.branches[1]!.condition!.span, text, prefix.length, name)
-		expect((await galley(text, { strictUndefined: true })).render({ [name]: true })).toBe('yes')
+		assert.strictEqual((await galley(text, { strictUndefined: true })).render({ [name]: true }), 'yes')
 	}
 	await compileError('{#if if-name}yes{/if}', 'G1007', 5, 'if-name')
 	await compileError('{#if no}no{:else if else-name}yes{/if}', 'G1007', 20, 'else-name')
@@ -92,7 +93,7 @@ test('render arguments repeat the snippet name without reusing its span', async 
 	if (node.kind !== 'render') throw new Error('Expected render')
 	checkSpan(node.arguments[0]!.span, text, prefix.length, 'render')
 	checkSpan(node.arguments[1]!.span, text, prefix.length + 8, 'render')
-	expect((await galley(text)).render({ render: 'X' })).toBe('XX')
+	assert.strictEqual((await galley(text)).render({ render: 'X' }), 'XX')
 	const piped = declaration + '{@render render(render, render | upper)}'
 	await runtimeError(piped, declaration.length + 24, 'render')
 	const invalid = declaration + '{@render render(render, render-name)}'
@@ -109,8 +110,8 @@ test('pipes in parentheses and arguments exclude surrounding whitespace from dia
 			await compileError(text, 'G3022', start, 'value === other | upper')
 			const lines = text.slice(0, start).split('\n')
 			const error = await galley(text, { sourceId }).catch(error => error)
-			expect(error.message).toContain(`${sourceId}:${lines.length}:${lines.at(-1)!.length + 1}`)
-			expect(error.diagnostic.message).toBe('A pipe beside an operator needs explicit grouping')
+			assert.ok(error.message.includes(`${sourceId}:${lines.length}:${lines.at(-1)!.length + 1}`))
+			assert.strictEqual(error.diagnostic.message, 'A pipe beside an operator needs explicit grouping')
 		}
 	}
 })
@@ -121,11 +122,11 @@ test('source locations survive partials, removals and strip with repeated text',
 		const options = { strip, allowCode, strictUndefined: true, includes: { basedir: 'parts', import: async () => partial } }
 		const template = await galley('{@partial partial.sort}', options)
 		try { await template.render({}); throw new Error('Expected G5002') }
-		catch (error) { expect((error as Error).message).toBe('G5002: title is undefined at parts/partial.sort:3:3') }
+		catch (error) { assert.strictEqual((error as Error).message, 'G5002: title is undefined at parts/partial.sort:3:3') }
 	}
 	const partialTag = '{@partial partial.sort}'
 	const node = parse({ id: sourceId, text: partialTag }).children[0]!
 	if (node.kind !== 'partial') throw new Error('Expected partial')
-	expect(node.path).toBe('partial.sort')
+	assert.strictEqual(node.path, 'partial.sort')
 	checkSpan(node.span, partialTag, 0, partialTag)
 })

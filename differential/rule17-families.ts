@@ -1,7 +1,7 @@
-import galley, { GalleyDiagnosticError } from '../index.js'
-import type { CompileOptions } from '../compiler/types.js'
-import { observeStrict, type BrowserCase } from './strict-browser.js'
-import { placementFailures } from './strict-families.js'
+import galley, { GalleyDiagnosticError } from '../index.ts'
+import type { CompileOptions } from '../compiler/types.ts'
+import { observeStrict, type BrowserCase } from './strict-browser.ts'
+import { placementFailures } from './strict-families.ts'
 
 const MARKER = 'javascript:M1=1 N1=2'
 
@@ -42,13 +42,13 @@ export const rule17Cases = () => {
 	return cases
 }
 
-export const rule17Family = async () => {
+export const rule17Family = async ({ observe = observeStrict, compile = galley } = {}) => {
 	const cases = rule17Cases(), pages: BrowserCase[] = [], places = new Map<string, string>()
 	const failures: { id: string; detail: string }[] = []
 	let accepted = 0, refused = 0
 	for (const item of cases) {
 		let template: Awaited<ReturnType<typeof galley>>
-		try { template = await galley(item.source, item.options) }
+		try { template = await compile(item.source, item.options) }
 		catch (error) {
 			if (!(error instanceof GalleyDiagnosticError)) throw error
 			refused++
@@ -62,7 +62,7 @@ export const rule17Family = async () => {
 		if (html !== item.expected) failures.push({ id: item.id, detail: 'Unexpected rendered bytes' })
 		pages.push({ id: item.id, html, kind: 'places' }); places.set(item.id, item.place)
 	}
-	for (const reading of await observeStrict(pages)) {
+	for (const reading of await observe(pages)) {
 		const expected = new Set([places.get(reading.id)!])
 		if (reading.places.length === 0) failures.push({ id: reading.id, detail: 'Missing marker' })
 		for (const detail of placementFailures(reading.places, expected)) failures.push({ id: reading.id, detail })

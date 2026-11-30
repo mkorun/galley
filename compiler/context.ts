@@ -1,9 +1,9 @@
-import { scriptedSnippets } from './analysis.js'
-import type { HtmlRecord, HtmlSlot, SnippetNode, TagRecord, TemplateAst, TemplateNode, TextNode, ValueRecord } from './ast.js'
-import { textPosition } from './text.js'
-import { fail, GalleyDiagnosticError, locate } from './diagnostics.js'
-import type { SourceSpan } from './types.js'
-import { URL_LISTS, UrlPrefix } from './url.js'
+import { scriptedSnippets } from './analysis.ts'
+import type { HtmlRecord, HtmlSlot, SnippetNode, TagRecord, TemplateAst, TemplateNode, TextNode, ValueRecord } from './ast.ts'
+import { textPosition } from './text.ts'
+import { fail, GalleyDiagnosticError, locate } from './diagnostics.ts'
+import type { SourceSpan } from './types.ts'
+import { URL_LISTS, UrlPrefix } from './url.ts'
 
 const asciiLower = (value: string): string => value.replace(/[A-Z]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 32))
 const SPACE = /[\t\n\f\r ]/

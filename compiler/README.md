@@ -7,7 +7,7 @@ outside this repository as a benchmark and conformance oracle; it is not part
 of the package build, the public API, or this repository. The three tests
 that compare against it (`tests/compiler.test.ts`) skip themselves when that
 workspace isn't present, which is the normal state for any clone of this
-repository.
+repository. Both runners report those three cases by name.
 
 ## Pipeline
 

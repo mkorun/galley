@@ -1,11 +1,12 @@
-import { LOOP_METADATA } from './ast.js'
-import type { LoopMetadata, EachNode, IfBranch, IfNode, JsNode, PathExpression, SnippetNode, TemplateAst, TemplateNode } from './ast.js'
-import { fail, GalleySyntaxError, invalidTag, span } from './diagnostics.js'
-import { parseArguments, parseExpression, checkRoots } from './expression.js'
-import { lex, type Token } from './lexer.js'
-import { textSpans } from './text.js'
-import { checkPathRoots, parsePath } from './path.js'
-import type { SourceFile, SourceSpan } from './types.js'
+import { LOOP_METADATA } from './ast.ts'
+import type { LoopMetadata, EachNode, IfBranch, IfNode, JsNode, PathExpression, SnippetNode, TemplateAst, TemplateNode } from './ast.ts'
+import { fail, GalleySyntaxError, invalidTag, span } from './diagnostics.ts'
+import { parseArguments, parseExpression, checkRoots } from './expression.ts'
+import { lex } from './lexer.ts'
+import type { Token } from './lexer.ts'
+import { textSpans } from './text.ts'
+import { checkPathRoots, parsePath } from './path.ts'
+import type { SourceFile, SourceSpan } from './types.ts'
 
 // The lexer trims token values. Callers retain the expression's offset from their grammar slice.
 const expressionSpan = (token: Token, offset: number, length = token.value.length - offset): SourceSpan =>

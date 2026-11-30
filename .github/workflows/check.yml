@@ -1,5 +1,5 @@
 # Run the plain check.sh gate on every push and pull request, on Linux, macOS and Windows.
-# mise installs Bun from mise.toml. The runners provide Chrome and Python. Windows uses Git Bash.
+# mise installs Bun, Node and gitleaks from mise.toml. The runners provide Chrome and Python. Windows uses Git Bash.
 # A failing system does not stop the others. A new push cancels the run before it. Every action is pinned to a commit.
 name: check
 
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    name: check (${{ matrix.os }})
+    name: check (${{ matrix.os }}${{ matrix.node && format(', Node {0}', matrix.node) || '' }})
     strategy:
       fail-fast: false
       matrix:
@@ -28,6 +28,9 @@ jobs:
             chromium: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
           - os: windows-2025
             chromium: 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+          - os: ubuntu-24.04
+            chromium: /usr/bin/google-chrome
+            node: '26.13.1'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -40,10 +43,32 @@ jobs:
         timeout-minutes: 2
         with:
           persist-credentials: false
+      - name: Override Node for the additional Linux job
+        if: matrix.node != ''
+        run: echo "MISE_NODE_VERSION=${{ matrix.node }}" >> "$GITHUB_ENV"
       - uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         timeout-minutes: 10
         with:
           version: 2026.8.5
+      - name: Check the selected Node version
+        env:
+          EXPECTED_NODE: ${{ matrix.node }}
+        run: |
+          expected=$EXPECTED_NODE
+          if [[ -z "$expected" ]]; then
+            expected=$(bun -e 'import config from "./mise.toml"; console.log(config.tools.node)')
+            required=$(node -p 'require("./package.json").engines.node')
+            if [[ ">=$expected" != "$required" ]]; then
+              printf 'mise.toml pins Node.js %s, but package.json requires %s\n' "$expected" "$required" >&2
+              exit 1
+            fi
+          fi
+          actual=$(node -p 'process.versions.node')
+          if [[ "$actual" != "$expected" ]]; then
+            printf 'Expected Node.js %s, found %s on PATH\n' "$expected" "$actual" >&2
+            exit 1
+          fi
+          node --version
       - run: bun install --frozen-lockfile
         timeout-minutes: 5
       - run: ./check.sh

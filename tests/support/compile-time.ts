@@ -1,6 +1,6 @@
 /** One timed compile per fresh process. Warm the compiler using a different source. */
-import galley from '../../index.js'
-import { shapes } from './compile-shapes.js'
+import galley from '../../index.ts'
+import { shapes } from './compile-shapes.ts'
 const shape = shapes[process.argv[2]!], size = Number(process.argv[3])
 if (!shape || !Number.isSafeInteger(size) || size <= 0) throw new Error('Expected a known shape and positive size')
 const [warm, warmOptions] = shape.make(shape.n + 1)

@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Breaking
 
+- Requires Node.js 24.18.0 or later. The published declarations use `.ts` import specifiers and were verified with
+  TypeScript 5.9.3 using NodeNext and Bundler resolution.
 - Every unescaped `{` now begins a template tag, also inside `<script>` and `<style>`. Braces that 0.5.0 kept as
   text are now errors: inline CSS and JavaScript braces, `{ 7 }`, malformed tags, and malformed snippets even when
   unused. Write `\{` for a literal brace, as in `<style>b\{margin:0}</style>`; a lone `}` stays literal. Braces in

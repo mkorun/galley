@@ -1,5 +1,5 @@
-import { LOOP_METADATA } from './ast.js';
-import { locate } from './diagnostics.js';
+import { LOOP_METADATA } from "./ast.js";
+import { locate } from "./diagnostics.js";
 /** Names used by generated runtime calls must not be shadowed by template declarations. */
 const GENERATED_GLOBALS = new Set(['String', 'Object', 'Array', 'TypeError', 'undefined']);
 const invalidNames = new Map();

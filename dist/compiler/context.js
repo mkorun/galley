@@ -1,7 +1,7 @@
-import { scriptedSnippets } from './analysis.js';
-import { textPosition } from './text.js';
-import { fail, GalleyDiagnosticError, locate } from './diagnostics.js';
-import { URL_LISTS, UrlPrefix } from './url.js';
+import { scriptedSnippets } from "./analysis.js";
+import { textPosition } from "./text.js";
+import { fail, GalleyDiagnosticError, locate } from "./diagnostics.js";
+import { URL_LISTS, UrlPrefix } from "./url.js";
 const asciiLower = (value) => value.replace(/[A-Z]/g, letter => String.fromCharCode(letter.charCodeAt(0) + 32));
 const SPACE = /[\t\n\f\r ]/;
 const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'poster', 'cite', 'xlink:href']);

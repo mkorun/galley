@@ -1,6 +1,6 @@
-import type { TextNode } from './ast.js'
-import { span } from './diagnostics.js'
-import type { SourceSpan } from './types.js'
+import type { TextNode } from './ast.ts'
+import { span } from './diagnostics.ts'
+import type { SourceSpan } from './types.ts'
 
 /** Literal runs retain their source positions across lexer removals and strip. */
 export const textSpans = (node: TextNode): readonly SourceSpan[] => node.sourceSpans ?? [node.span]

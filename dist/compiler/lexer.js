@@ -1,4 +1,4 @@
-import { invalidTag, span } from './diagnostics.js';
+import { invalidTag, span } from "./diagnostics.js";
 const isIdentifierStart = (code) => (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 36;
 // Deliberately cursor-based: no lookarounds, backreferences, or regex engine dependency.
 export const lex = (source) => {

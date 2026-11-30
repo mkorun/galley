@@ -20,8 +20,8 @@ it compiles, where values land in the HTML and which URLs they can form.
   prefer the redesign that deletes code.
 - **Readable code before line count.** A budget cuts scope, never clarity.
 - **The gate guards against mistakes, not against circumvention.** `./check.sh` runs every check, the same in CI, for
-  developers and for isolated runners; it changes no tracked file, and generated files are compared in a check mode
-  that does not write.
+  developers and for isolated runners with Bun and Node.js 24.18.0 or later. It changes no tracked file, and generated
+  files are compared in a check mode that does not write.
 - **A comparison with the previous release accepts a change;** it is not kept as a permanent gate.
 - **This repository is public and holds nothing private:** no names, paths or texts from outside it, from the material
   a task brings along, or from the sites that use it.
@@ -37,6 +37,7 @@ it compiles, where values land in the HTML and which URLs they can form.
   compiler.
 - `./check.sh` passes before every commit; `./check.sh --release` also runs the mutation campaign, once at the end of a
   round, on a clean tree. Run it on its own and check its exit status; never pipe or chain it.
-- Every test file lives directly in `tests/` and ends in lowercase `.test.ts`; the gate stops at any other file named
-  like a test (`.test.`, `_spec.` and the like, in any case, ignored directories included).
+- Every test file is a visible regular file directly in `tests/` and ends in lowercase `.test.ts`. The gate stops
+  at any other file named like a test (`.test.`, `_spec.` and the like, in any case, ignored directories included),
+  and at directory symlinks that Bun could follow to additional tests.
 - The human versions, tags, publishes and pushes.

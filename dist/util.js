@@ -1,7 +1,7 @@
 // Chase-New util — core filter functions
 // All filters are pure functions, RE2-compatible where regex is used.
 // Linked by the compiler; also available for direct calls.
-import { stringify } from './compiler/stringify.js';
+import { stringify } from "./compiler/stringify.js";
 // ── Strings ──────────────────────────────────────────────────────────────────
 const upper = (s) => typeof s === 'string' ? s.toUpperCase() : s;
 const lower = (s) => typeof s === 'string' ? s.toLowerCase() : s;

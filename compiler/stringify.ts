@@ -1,5 +1,5 @@
-import { locate } from './diagnostics.js'
-import type { FilterFunction, SourceSpan } from './types.js'
+import { locate } from './diagnostics.ts'
+import type { FilterFunction, SourceSpan } from './types.ts'
 
 /** One conversion contract for output and the built-in filters. */
 let warnOnFailure = false

@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'bun:test'
-import galley, { GalleyDiagnosticError, lint } from '../index.js'
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+import galley, { GalleyDiagnosticError, lint } from '../index.ts'
 
 // In-memory virtual filesystem — maps path → template source
 const withFiles = (files: Record<string, string>) => ({
@@ -26,90 +27,88 @@ const render = async (
 
 describe('{@partial}', () => {
 	test('a following error is reported against the parent source', async () => {
-		await expect(render(
+		await assert.rejects(render(
 			'{@partial partials/_ok.sort}\n{#each broken}',
 			{},
 			{ 'partials/_ok.sort': 'ok' },
-		)).rejects.toThrow(/line 2/)
+		), { message: /line 2/ })
 	})
 
 	test('inlines partial content', async () => {
-		expect(await render(
+		assert.strictEqual(await render(
 			'before{@partial partials/_nav.sort}after',
 			{},
 			{ 'partials/_nav.sort': '<nav>menu</nav>' },
-		)).toBe('before<nav>menu</nav>after')
+		), 'before<nav>menu</nav>after')
 	})
 
 	test('partial has access to template data', async () => {
-		expect(await render(
+		assert.strictEqual(await render(
 			'{@partial partials/_title.sort}',
 			{ title: 'Hello' },
 			{ 'partials/_title.sort': '<h1>{ title }</h1>' },
-		)).toBe('<h1>Hello</h1>')
+		), '<h1>Hello</h1>')
 	})
 
 	test('partial has access to nested data', async () => {
-		expect(await render(
+		assert.strictEqual(await render(
 			'{@partial partials/_lang.sort}',
 			{ meta: { lang: 'de' } },
 			{ 'partials/_lang.sort': '{ meta.lang }' },
-		)).toBe('de')
+		), 'de')
 	})
 
 	test('partial with conditional', async () => {
 		const partial = '{#if isDraft}<span>draft</span>{/if}'
 		const files = { 'partials/_badge.sort': partial }
 
-		expect(await render('{@partial partials/_badge.sort}', { isDraft: true }, files))
-			.toBe('<span>draft</span>')
-		expect(await render('{@partial partials/_badge.sort}', { isDraft: false }, files))
-			.toBe('')
+		assert.strictEqual(await render('{@partial partials/_badge.sort}', { isDraft: true }, files), '<span>draft</span>')
+		assert.strictEqual(await render('{@partial partials/_badge.sort}', { isDraft: false }, files), '')
 	})
 
 	test('partial with loop', async () => {
-		expect(await render(
+		assert.strictEqual(await render(
 			'[{@partial partials/_list.sort}]',
 			{ items: ['a', 'b', 'c'] },
 			{ 'partials/_list.sort': '{#each items as item}{@raw item}{/each}' },
-		)).toBe('[abc]')
+		), '[abc]')
 	})
 
 	test('multiple partials', async () => {
-		expect(await render(
+		assert.strictEqual(await render(
 			'{@partial partials/_head.sort}{@partial partials/_foot.sort}',
 			{},
 			{ 'partials/_head.sort': '<head></head>', 'partials/_foot.sort': '<footer></footer>' },
-		)).toBe('<head></head><footer></footer>')
+		), '<head></head><footer></footer>')
 	})
 
 	test('partial shares scope with parent template', async () => {
 		// Partials are compiled inline — they see the same data as the parent
-		expect(await render(
+		assert.strictEqual(await render(
 			'{#each tags as tag}{@partial partials/_tag.sort}{/each}',
 			{ tags: ['JS', 'TS'] },
 			{ 'partials/_tag.sort': '<li>{ tag }</li>' },
-		)).toBe('<li>JS</li><li>TS</li>')
+		), '<li>JS</li><li>TS</li>')
 	})
 
 	test('partial nested inside another partial', async () => {
-		expect(await render(
+		assert.strictEqual(await render(
 			'{@partial partials/_outer.sort}',
 			{ text: 'hello' },
 			{
 				'partials/_outer.sort': '<div>{@partial partials/_inner.sort}</div>',
 				'partials/_inner.sort': '<p>{ text }</p>',
 			},
-		)).toBe('<div><p>hello</p></div>')
+		), '<div><p>hello</p></div>')
 	})
 
 	test('unsafe traversal and absolute partial paths are rejected before import', async () => {
 		let imports = 0
 		const includes = { import: async () => { imports++; return 'secret' }, basedir: '/templates' }
 		for (const path of ['../secret.sort', '/etc/passwd', 'C:\\secret.sort', 'C:relative.sort']) {
-			await expect(galley(`{@partial ${path}}`, { includes })).rejects.toThrow(/unsafe partial path/i)
+			await assert.rejects(galley(`{@partial ${path}}`, { includes }), { message: /unsafe partial path/i })
 		}
-		expect(imports).toBe(0)
+		assert.strictEqual(imports, 0)
 	})
 
 	test('partial paths reject either quote before the resolver, without swallowing later template text', async () => {
@@ -123,15 +122,15 @@ describe('{@partial}', () => {
 			['{@partial o"brien.sort}<p>it"s</p>{@partial x.sort}', 'o"brien.sort'],
 		]) {
 			const error = await galley(source!, { includes }).catch(error => error)
-			expect(error, source).toBeInstanceOf(GalleyDiagnosticError)
-			expect(error.diagnostic.code, source).toBe('G2109')
-			expect(error.diagnostic.message).toBe(`Unsafe partial path ${JSON.stringify(path)}`)
-			expect(error.diagnostic.help).toContain("'")
-			expect(error.diagnostic.help).toContain('"')
-			expect(error.diagnostic.span.start).toBe(0)
-			expect(error.diagnostic.span.end).toBe(source!.indexOf('}') + 1)
-			expect(await lint(source!, { includes })).toEqual([error.diagnostic])
-			expect(imports).toBe(0)
+			assert.ok(error instanceof GalleyDiagnosticError, source)
+			assert.strictEqual(error.diagnostic.code, 'G2109', source)
+			assert.strictEqual(error.diagnostic.message, `Unsafe partial path ${JSON.stringify(path)}`)
+			assert.ok(error.diagnostic.help.includes("'"))
+			assert.ok(error.diagnostic.help.includes('"'))
+			assert.strictEqual(error.diagnostic.span.start, 0)
+			assert.strictEqual(error.diagnostic.span.end, source!.indexOf('}') + 1)
+			assert.deepStrictEqual(await lint(source!, { includes }), [error.diagnostic])
+			assert.strictEqual(imports, 0)
 		}
 	})
 
@@ -139,9 +138,9 @@ describe('{@partial}', () => {
 		const paths: string[] = []
 		const includes = { basedir: 'templates', import: async (path: string) => { paths.push(path); return '<p>{ title }</p>' } }
 		const source = '{@partial parts with spaces/card name.sort}'
-		expect((await galley(source, { includes })).render({ title: 'ok' })).toBe('<p>ok</p>')
-		expect(await lint(source, { includes })).toEqual([])
-		expect(paths).toEqual(['templates/parts with spaces/card name.sort', 'templates/parts with spaces/card name.sort'])
+		assert.strictEqual((await galley(source, { includes })).render({ title: 'ok' }), '<p>ok</p>')
+		assert.deepStrictEqual(await lint(source, { includes }), [])
+		assert.deepStrictEqual(paths, ['templates/parts with spaces/card name.sort', 'templates/parts with spaces/card name.sort'])
 	})
 
 })
@@ -160,35 +159,35 @@ describe('HTML comment stripping', () => {
 	}
 
 	test('comment on its own line is removed', async () => {
-		expect(await compile('before\n<!-- comment -->\nafter')).toBe('before\nafter')
+		assert.strictEqual(await compile('before\n<!-- comment -->\nafter'), 'before\nafter')
 	})
 
 	test('standalone comment on the first line is removed', async () => {
-		expect(await compile('<!-- comment -->\nHello')).toBe('Hello')
+		assert.strictEqual(await compile('<!-- comment -->\nHello'), 'Hello')
 	})
 
 	test('comment with leading whitespace on its own line is removed', async () => {
-		expect(await compile('before\n  <!-- indented comment -->\nafter')).toBe('before\nafter')
+		assert.strictEqual(await compile('before\n  <!-- indented comment -->\nafter'), 'before\nafter')
 	})
 
 	test('multiline comment block is removed', async () => {
-		expect(await compile('before\n<!-- line 1\n     line 2 -->\nafter')).toBe('before\nafter')
+		assert.strictEqual(await compile('before\n<!-- line 1\n     line 2 -->\nafter'), 'before\nafter')
 	})
 
 	test('inline comment (same line as content) is NOT removed', async () => {
-		expect(await compile('text <!-- inline --> more')).toBe('text <!-- inline --> more')
+		assert.strictEqual(await compile('text <!-- inline --> more'), 'text <!-- inline --> more')
 	})
 
 	test('comment at end of file with no trailing newline', async () => {
-		expect(await compile('before\n<!-- eof comment -->')).toBe('before')
+		assert.strictEqual(await compile('before\n<!-- eof comment -->'), 'before')
 	})
 
 	test('multiple standalone comments are all removed', async () => {
-		expect(await compile('a\n<!-- one -->\nb\n<!-- two -->\nc')).toBe('a\nb\nc')
+		assert.strictEqual(await compile('a\n<!-- one -->\nb\n<!-- two -->\nc'), 'a\nb\nc')
 	})
 
 	test('template without comments is unaffected', async () => {
-		expect(await compile('<p>hello</p>')).toBe('<p>hello</p>')
+		assert.strictEqual(await compile('<p>hello</p>'), '<p>hello</p>')
 	})
 
 })

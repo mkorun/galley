@@ -1,4 +1,4 @@
-import type { Diagnostic, SourceFile, SourceSpan } from './types.js'
+import type { Diagnostic, SourceFile, SourceSpan } from './types.ts'
 
 export const span = (source: SourceFile, start: number, end: number): SourceSpan => ({ source, start, end })
 

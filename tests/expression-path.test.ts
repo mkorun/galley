@@ -1,9 +1,9 @@
-import { expect, spyOn, test } from 'bun:test'
-import galley, { parse } from '../index.js'
-import * as paths from '../compiler/path.js'
-import { parseExpression } from '../compiler/expression.js'
-import { parsePath } from '../compiler/path.js'
-import { span } from '../compiler/diagnostics.js'
+import assert from 'node:assert/strict'
+import { mock, test } from 'node:test'
+import galley, { parse, type GalleyDiagnosticError } from '../index.ts'
+import { parseExpression } from '../compiler/expression.ts'
+import { parsePath } from '../compiler/path.ts'
+import { span } from '../compiler/diagnostics.ts'
 
 const expression = (raw: string) => parseExpression(raw, span({ id: 'expression', text: raw }, 0, raw.length))
 const path = (raw: string) => parsePath(raw, span({ id: 'path', text: raw }, 0, raw.length))
@@ -12,13 +12,13 @@ const render = async (source: string, data: object = {}, filters: object = {}) =
 test('path and pipe names retain every allowed ASCII letter, digit and underscore', async () => {
 	const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_'
 	for (const letter of letters + '$') for (const name of [letter + 'value', 'value' + letter]) {
-		expect(await render(`{ ${name} }`, { [name]: 'V' }), name).toBe('V')
+		assert.strictEqual(await render(`{ ${name} }`, { [name]: 'V' }), 'V', name)
 	}
 	for (const letter of letters) for (const name of [letter + 'filter', 'filter' + letter]) {
-		expect(await render(`{ value | ${name} }`, { value: 'V' }, { [name]: (value: string) => value + 'F' }), name).toBe('VF')
+		assert.strictEqual(await render(`{ value | ${name} }`, { value: 'V' }, { [name]: (value: string) => value + 'F' }), 'VF', name)
 	}
 	for (const digit of '0123456789') {
-		expect(await render(`{ v${digit} | f${digit} }`, { ['v' + digit]: 'V' }, { ['f' + digit]: (value: string) => value + 'F' })).toBe('VF')
+		assert.strictEqual(await render(`{ v${digit} | f${digit} }`, { ['v' + digit]: 'V' }, { ['f' + digit]: (value: string) => value + 'F' }), 'VF')
 	}
 })
 
@@ -32,18 +32,18 @@ test('expression separators respect quoted strings, computed paths and nested pi
 		['{@raw (a || b) | f(c) | g}', 'A;C'],
 		['{ values["x|y"] || b }', 'K'],
 		['{@raw (a) && (b)}', 'B'],
-	]) expect(await render(source!, data, filters)).toBe(result!)
+	]) assert.strictEqual(await render(source!, data, filters), result!)
 })
 
 test('expression literals and malformed strings keep their distinct values and diagnostics', () => {
 	for (const [raw, value] of [['-9.5', -9.5], ['0', 0], ['9', 9], ['false', false], ['true', true], ['null', null], ['undefined', undefined], ["'a'", 'a'], ['"b"', 'b']] as const) {
-		expect(expression(raw)).toMatchObject({ kind: 'literal', value, raw })
+		assert.partialDeepStrictEqual(expression(raw), { kind: 'literal', value, raw })
 	}
-	for (const raw of ["'", '"', "'a", '"b', '1x', '-name', '09x']) expect(() => expression(raw)).toThrow('G1001')
-	for (const raw of ["name'", 'name"']) expect(() => expression(raw)).toThrow('G1006')
-	for (const raw of ["'a'b'", '"a"b"', "'a\\b'", '"a\\b"']) expect(() => expression(raw)).toThrow('G1101')
-	for (const char of ['\n', '\r', '\u2028', '\u2029']) expect(() => expression(`'a${char}b'`)).toThrow('G1105')
-	expect(() => expression(' \t\n\r')).toThrow('G1100')
+	for (const raw of ["'", '"', "'a", '"b', '1x', '-name', '09x']) assert.throws(() => expression(raw), { message: /G1001/ })
+	for (const raw of ["name'", 'name"']) assert.throws(() => expression(raw), { message: /G1006/ })
+	for (const raw of ["'a'b'", '"a"b"', "'a\\b'", '"a\\b"']) assert.throws(() => expression(raw), { message: /G1101/ })
+	for (const char of ['\n', '\r', '\u2028', '\u2029']) assert.throws(() => expression(`'a${char}b'`), { message: /G1105/ })
+	assert.throws(() => expression(' \t\n\r'), { message: /G1100/ })
 })
 
 test('expression operators keep precedence, associativity and quoted punctuation', async () => {
@@ -56,39 +56,43 @@ test('expression operators keep precedence, associativity and quoted punctuation
 		[`('a)b')`, 'a)b'], ['("a(b")', 'a(b'], [`('a|b')`, 'a|b'], ['("a)b") === value', 'false'],
 		['false && true || true', 'true'], ['true || true && false', 'true'], ['1 === 1 && 2 === 2', 'true'],
 		['((1) < (2))', 'true'], ['value === "c[d]"', 'true'],
-	]) expect(await render(`{@raw ${raw}}`, { a: 'a||b', value: 'c[d]' }), raw).toBe(result!)
-	for (const raw of ['x(a)', 'x("a")']) expect(() => expression(raw)).toThrow('G1006')
-	expect(() => expression('a ==== b')).toThrow('G1001')
+	]) assert.strictEqual(await render(`{@raw ${raw}}`, { a: 'a||b', value: 'c[d]' }), result!, raw)
+	for (const raw of ['x(a)', 'x("a")']) assert.throws(() => expression(raw), { message: /G1006/ })
+	assert.throws(() => expression('a ==== b'), { message: /G1001/ })
 })
 
 test('expression and path whitespace preserve the source spans of operands and computed keys', () => {
 	const raw = ' \t\n\rleft \t\n\r|| \t\n\rright \t\n\r'
 	const parsed = expression(raw)
-	expect(parsed.kind).toBe('binary')
+	assert.strictEqual(parsed.kind, 'binary')
 	if (parsed.kind !== 'binary') throw new Error('Expected binary expression')
 	for (const [node, name] of [[parsed.left, 'left'], [parsed.right, 'right']] as const) {
-		expect(node.span.start).toBe(raw.indexOf(name))
-		expect(node.span.end).toBe(raw.indexOf(name) + name.length)
+		assert.strictEqual(node.span.start, raw.indexOf(name))
+		assert.strictEqual(node.span.end, raw.indexOf(name) + name.length)
 	}
 	const spaced = path(' \tvalue \t.thing [ \t"key" \t] \t[ -1 ] \t[ key ] \t')
-	expect(spaced.root).toBe('value')
-	expect(spaced.segments.map(segment => typeof segment.value === 'object' ? segment.value.root : segment.value)).toEqual(['thing', 'key', -1, 'key'])
-	expect(path("value['key']").segments[0]?.value).toBe('key')
-	for (const [raw, code] of [['value["key"x]', 'G1004'], ["value['escaped\\key']", 'G1003'], ['value["key', 'G1003'], ['value[key', 'G1005'], ['value.0', 'G1001'], ['value.é', 'G1001'], ['é', 'G1001'], ['value()', 'G1006']]) expect(() => path(raw!)).toThrow(code!)
+	assert.strictEqual(spaced.root, 'value')
+	assert.deepStrictEqual(spaced.segments.map(segment => typeof segment.value === 'object' ? segment.value.root : segment.value), ['thing', 'key', -1, 'key'])
+	assert.strictEqual(path("value['key']").segments[0]?.value, 'key')
+	for (const [raw, code] of [['value["key"x]', 'G1004'], ["value['escaped\\key']", 'G1003'], ['value["key', 'G1003'], ['value[key', 'G1005'], ['value.0', 'G1001'], ['value.é', 'G1001'], ['é', 'G1001'], ['value()', 'G1006']]) assert.throws(() => path(raw!), { message: new RegExp(RegExp.escape(code!)) })
 })
 
 test('each collection errors keep G2216 and preserve unrelated parser failures', () => {
-	for (const raw of ['user-name', 'items()', 'items[key-name]']) expect(() => parse({ id: 'collection', text: `{#each ${raw} as item}{ item }{/each}` })).toThrow('G2216')
+	for (const raw of ['user-name', 'items()', 'items[key-name]']) assert.throws(() => parse({ id: 'collection', text: `{#each ${raw} as item}{ item }{/each}` }), { message: /G2216/ })
 	const failure = new Error('path parser unavailable')
-	const read = spyOn(paths, 'parsePath').mockImplementation(() => { throw failure })
-	try { expect(() => parse({ id: 'collection', text: '{#each items as item}{/each}' })).toThrow(failure) }
-	finally { read.mockRestore() }
+	const charCodeAt = String.prototype.charCodeAt
+	const read = mock.method(String.prototype, 'charCodeAt', function (this: string, index: number) {
+		if (this === 'items') throw failure
+		return charCodeAt.call(this, index)
+	})
+	try { assert.throws(() => parse({ id: 'collection', text: '{#each items as item}{/each}' }), error => error === failure) }
+	finally { read.mock.restore() }
 })
 
 test('malformed pipes name invalid filters, missing delimiters and empty arguments', () => {
-	for (const name of ['bad-name', '$filter', '1filter', 'f.name', '']) expect(() => expression(`value | ${name}`)).toThrow('G1102')
-	expect(() => expression('value | f(1')).toThrow('G1103')
-	for (const raw of ['value | f()', 'value | f(,1)', 'value | f(1,)']) expect(() => expression(raw)).toThrow('G1104')
+	for (const name of ['bad-name', '$filter', '1filter', 'f.name', '']) assert.throws(() => expression(`value | ${name}`), { message: /G1102/ })
+	assert.throws(() => expression('value | f(1'), { message: /G1103/ })
+	for (const raw of ['value | f()', 'value | f(,1)', 'value | f(1,)']) assert.throws(() => expression(raw), { message: /G1104/ })
 })
 
 test('malformed quoted expressions keep the complete offending span through every scanner', () => {
@@ -101,6 +105,6 @@ test('malformed quoted expressions keep the complete offending span through ever
 	] as const) {
 		let failure
 		try { expression(raw) } catch (error) { failure = error }
-		expect(failure, raw).toMatchObject({ diagnostic: { code, span: { start, end } } })
+		assert.partialDeepStrictEqual((failure as GalleyDiagnosticError | undefined)?.diagnostic, { code, span: { start, end } }, raw)
 	}
 })

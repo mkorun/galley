@@ -1,5 +1,5 @@
-import { failSyntax, span } from './diagnostics.js';
-import { checkNumber, checkPathRoots, parsePath } from './path.js';
+import { failSyntax, span } from "./diagnostics.js";
+import { checkNumber, checkPathRoots, parsePath } from "./path.js";
 const PRECEDENCE = { '??': 1, '||': 2, '&&': 3, '===': 4, '!==': 4, '>': 4, '<': 4, '>=': 4, '<=': 4 };
 const ORDERED_OPERATORS = ['===', '!==', '>=', '<=', '??', '||', '&&', '>', '<'];
 const splitTopLevel = (raw, separator) => {

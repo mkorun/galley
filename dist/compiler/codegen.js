@@ -1,4 +1,4 @@
-import { fail } from './diagnostics.js';
+import { fail } from "./diagnostics.js";
 const escapeJs = (value) => /[\\'\n\r\u2028\u2029]/.test(value)
     ? value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r')
         .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')

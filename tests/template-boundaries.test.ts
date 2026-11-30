@@ -1,9 +1,10 @@
 // Accepted end-tag neighbors are checked with real compiled output and fresh Chromium iframes.
-import { expect, test } from 'bun:test'
-import galley from '../index.js'
-import { observeStrict } from '../differential/strict-browser.js'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import galley from '../index.ts'
+import { observeStrict } from '../differential/strict-browser.ts'
 
-test('G-23 template end-tag neighbors keep markers in title text', async () => {
+test('G-23 template end-tag neighbors keep markers in title text', { timeout: 56000 }, async () => {
 	const starts = ['<template><table></template></table>', '<template><table><tbody><tr><td></template></td></tr></tbody></table>', '<template><div></template></div>', '<template/><table></template></table>']
 	const cases = []
 	for (const [index, start] of starts.entries()) {
@@ -12,9 +13,9 @@ test('G-23 template end-tag neighbors keep markers in title text', async () => {
 		cases.push({ id: `template-end-${index}`, html: await template.render({ u: 'javascript:M1=1 N1=2' }), kind: 'places' as const })
 	}
 	const readings = await observeStrict(cases)
-	expect(readings).toHaveLength(starts.length)
+	assert.strictEqual(readings.length, starts.length)
 	for (const reading of readings) {
-		expect(reading.places).toEqual(['1|text:title'])
-		expect(reading.urls).toEqual([])
+		assert.deepStrictEqual(reading.places, ['1|text:title'])
+		assert.deepStrictEqual(reading.urls, [])
 	}
-}, 56000)
+})

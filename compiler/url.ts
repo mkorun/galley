@@ -10,6 +10,7 @@ const isListSeparator = (code: number): boolean => code === SPACE || code === CO
 const isLetter = (code: number): boolean => (code >= 97 && code <= 122) || (code >= 65 && code <= 90)
 const isDigit = (code: number): boolean => code >= 48 && code <= 57
 export class UrlPrefix {
+	readonly attribute: string
 	private mode: Mode = 'leading'
 	/** Characters of the scheme candidate that some allowed scheme still matches, and a bit per such scheme. */
 	private schemeLength = 0
@@ -19,7 +20,10 @@ export class UrlPrefix {
 	checkpoints = 0
 	/** In a list, every piece between separators is admitted like a URL of its own. */
 	private readonly list: boolean
-	constructor(readonly attribute: string) { this.list = URL_LISTS.has(attribute) }
+	constructor(attribute: string) {
+		this.attribute = attribute
+		this.list = URL_LISTS.has(attribute)
+	}
 
 	/** No later character can make the value another scheme's URL or one that starts with two slashes. A list never settles: its next piece may. */
 	get settled(): boolean { return !this.list && (this.mode === 'relative' || this.mode === 'allowed') }

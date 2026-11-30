@@ -1,3 +1,3 @@
-export { default } from './compiler/index.js';
-export * from './compiler/index.js';
+export { default } from './compiler/index.ts';
+export * from './compiler/index.ts';
 //# sourceMappingURL=index.d.ts.map

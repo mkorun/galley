@@ -1,5 +1,5 @@
 // Productions from the supplied prototype, with col and colgroup added to every alphabet.
-import { random } from './model.js'
+import { random } from './model.ts'
 const WELL = ['<col>', '<colgroup>', '<a href="@">', "<a href='@'>", '</a>', '<p>', '</p>', '<b>', '</b>', '<p title="@">', '<img src="@">', '@', 'text', ' ', '\n', '<!-- c -->', '\n<!-- c -->\n', '\n  <!-- c -->\n',
 	'<meta content="%">', '<link href="%">', '\n<meta name="d" content="%">\n', '<title>', '</title>', '<style>', '</style>', '<script>', '</script>', '<textarea>', '</textarea>',
 	'<svg>', '</svg>', '<math>', '</math>', '<g>', '</g>', '<desc>', '</desc>', '<foreignObject>', '</foreignObject>', '<mtext>', '</mtext>', '<mi>', '</mi>', '<path d="M0 0"/>', '<br>', '<div>', '</div>',

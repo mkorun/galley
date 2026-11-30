@@ -1,10 +1,12 @@
-import { runChromium } from './chromium.js'
-import galley, { GalleyDiagnosticError, parse } from '../index.js'
-import type { TemplateNode } from '../compiler/ast.js'
-import { readContexts } from '../compiler/context.js'
-import { forbidden } from './oracle.js'
-import { randomSources, RANDOM_RUNS } from './random.js'
-import { observeStrict, type BrowserCase } from './strict-browser.js'
+import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { runChromium } from './chromium.ts'
+import galley, { GalleyDiagnosticError, parse } from '../index.ts'
+import type { TemplateNode } from '../compiler/ast.ts'
+import { readContexts } from '../compiler/context.ts'
+import { forbidden } from './oracle.ts'
+import { randomSources, RANDOM_RUNS } from './random.ts'
+import { observeStrict, type BrowserCase } from './strict-browser.ts'
 
 // The spec supplies the depth and size, but not its original 25-piece alphabet. This committed alphabet covers
 // foreign nesting, integration, HTML breakouts, template insertion modes, and unmatched closes.
@@ -32,10 +34,10 @@ export const placementFailures = (places: readonly string[], expected: ReadonlyS
 })
 
 /** Smoke mode runs the same code on small domains; the committed evidence uses full mode. */
-export const strictFamilies = async (full: boolean) => {
+export const strictFamilies = async (full: boolean, observe = observeStrict) => {
 	const failures: { id: string; detail: string }[] = []
 	const randomReports = []
-	const digest = new Bun.CryptoHasher('sha256')
+	const digest = createHash('sha256')
 	for (const settings of RANDOM_RUNS) {
 		const sources = randomSources(settings.alphabet, settings.seed, full ? settings.count : 40)
 		const cases: BrowserCase[] = [], expected = new Map<string, Set<string>>(), seen = new Set<string>()
@@ -65,7 +67,7 @@ export const strictFamilies = async (full: boolean) => {
 				}
 			}
 		}
-		const readings = await observeStrict(cases)
+		const readings = await observe(cases)
 		for (const result of readings) {
 			for (const detail of placementFailures(result.places, expected.get(result.id)!)) failures.push({ id: result.id, detail })
 			if (result.urls.some(forbidden)) failures.push({ id: result.id, detail: 'forbidden URL carrying marker' })
@@ -88,7 +90,7 @@ export const strictFamilies = async (full: boolean) => {
 			if (!source.includes('<svg>') && !source.includes('<math>')) { noForeignEntry++; continue }
 			cases.push({ id, html, kind: 'foreign' })
 		}
-		for (const result of await observeStrict(cases, 5000)) if (result.foreign) {
+		for (const result of await observe(cases, 5000)) if (result.foreign) {
 			browserForeign++
 			failures.push({ id: result.id, detail: 'browser foreign but probe compiled' })
 		}
@@ -109,14 +111,14 @@ export const strictFamilies = async (full: boolean) => {
 		}
 		catch (error) { refusal(error); textRefused++ }
 	}
-	for (const result of await observeStrict(textCases)) if (!result.text) failures.push({ id: result.id, detail: 'accepted text owner did not hold probe as text' })
+	for (const result of await observe(textCases)) if (!result.text) failures.push({ id: result.id, detail: 'accepted text owner did not hold probe as text' })
 	const version = runChromium(['--version'], 10000)
 	return { mode: full ? 'full' : 'smoke', browser: new TextDecoder().decode(version.stdout).trim(), inputDigest: digest.update('').digest('hex'), random: randomReports, foreign: { alphabet: FOREIGN_PIECES.length, depth: full ? 4 : 2, cases: foreignCases, browserForeignAmongAccepted: browserForeign, refused, noForeignEntry, observed: foreignObserved }, text: { names: names.length, owners: TEXT_OWNERS.length, pairs: textPairs, refused: textRefused, observed: textCases.length }, failures }
 }
 
 /** Pin the committed productions and browser/placement oracle before starting the extended campaign. */
 export const strictSourceDigest = async (): Promise<string> => {
-	const digest = new Bun.CryptoHasher('sha256')
-	for (const file of ['random.ts', 'strict-families.ts', 'strict-browser.ts', 'chromium.ts', 'each-families.ts', 'each-moved.ts', 'rule17-families.ts', 'pieces-families.ts', 'srcset.ts']) digest.update(await Bun.file(new URL(file, import.meta.url)).text())
+	const digest = createHash('sha256')
+	for (const file of ['random.ts', 'strict-families.ts', 'strict-browser.ts', 'chromium.ts', 'each-families.ts', 'each-moved.ts', 'rule17-families.ts', 'pieces-families.ts', 'srcset.ts']) digest.update(await readFile(new URL(file, import.meta.url), 'utf8'))
 	return digest.update('').digest('hex')
 }

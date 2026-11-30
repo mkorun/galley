@@ -3,7 +3,7 @@
 These tools are outside the package's published `files` list. Run them with Bun, Chromium and Python.
 
 `./check.sh` checks the release tree, validates the equivalence list without running mutants, checks types and coverage
-tests, compares the build with `dist/`, and checks secrets when gitleaks is present.
+tests, compares the build with `dist/`, and checks secrets. Gitleaks is required in CI and for releases.
 After a change to `compiler/`, `index.ts`, `types.ts` or `util.ts`, run `bun run build` and `git add dist` before `./check.sh`.
 `python3 tests/mutate-context.py --list` generates mutants in the isolated copy and rejects invalid or stale equivalence
 entries without running any tests. The campaign uses the same validation.
@@ -73,9 +73,9 @@ The gate runs the corpus and smoke domains of the strict families; run the full 
 Tests plant bad observations, misplaced markers, false refusals, missing URL stops, dropped output, attribution errors
 and subprocess hangs.
 
-The time-ratio probe in `tests/support/compile-growth.ts` compiles seventeen shapes at 4n and 64n in fresh processes,
-takes the minimum of five samples independently at each size and fails at 32×. Alternating size order and using minima
-reduces delays from competing work; it cannot eliminate contention or guarantee a pass on every machine. Warm-up uses
+The time-ratio probe in `tests/support/compile-growth.ts` compiles seventeen shapes at 4n and 64n in fresh processes
+of the runtime running the test. It takes the minimum of five samples independently at each size and fails at 32×.
+Alternating size order and using minima reduce delays from competing work. Warm-up uses
 a different source from both timed sizes. Shapes include many snippets with JS blocks, constants followed by branches,
 and constants each used. The metadata whitespace and nested-block shapes time 64 compiles per process to keep small
 measurements above clock noise.

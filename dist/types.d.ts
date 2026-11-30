@@ -1,2 +1,2 @@
-export type * from './compiler/types.js';
+export type * from './compiler/types.ts';
 //# sourceMappingURL=types.d.ts.map

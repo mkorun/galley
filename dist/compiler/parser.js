@@ -1,9 +1,9 @@
-import { LOOP_METADATA } from './ast.js';
-import { fail, GalleySyntaxError, invalidTag, span } from './diagnostics.js';
-import { parseArguments, parseExpression, checkRoots } from './expression.js';
-import { lex } from './lexer.js';
-import { textSpans } from './text.js';
-import { checkPathRoots, parsePath } from './path.js';
+import { LOOP_METADATA } from "./ast.js";
+import { fail, GalleySyntaxError, invalidTag, span } from "./diagnostics.js";
+import { parseArguments, parseExpression, checkRoots } from "./expression.js";
+import { lex } from "./lexer.js";
+import { textSpans } from "./text.js";
+import { checkPathRoots, parsePath } from "./path.js";
 // The lexer trims token values. Callers retain the expression's offset from their grammar slice.
 const expressionSpan = (token, offset, length = token.value.length - offset) => span(token.span.source, token.valueStart + offset, token.valueStart + offset + length);
 /** Lexical removals can leave a seam inside literal HTML. Read it as one text. */

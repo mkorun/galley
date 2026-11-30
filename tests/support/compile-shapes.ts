@@ -1,4 +1,4 @@
-import type { CompileOptions } from '../../compiler/types.js'
+import type { CompileOptions } from '../../compiler/types.ts'
 /** Two large sizes (4n and 64n); depths grow to 256; batches keep tiny compiles above timing noise. */
 export const shapes: Record<string, { n: number; repetitions?: number; make(n: number): [string, CompileOptions] }> = {
 	textElements: { n: 4096, make: n => ['<script>' + 'if(a<b)x=a<<2;\n'.repeat(n) + '</script>', {}] },

@@ -2,8 +2,8 @@
 // All filters are pure functions, RE2-compatible where regex is used.
 // Linked by the compiler; also available for direct calls.
 
-import { stringify } from './compiler/stringify.js'
-import type { FilterMap } from './compiler/types.js'
+import { stringify } from './compiler/stringify.ts'
+import type { FilterMap } from './compiler/types.ts'
 
 // ── Strings ──────────────────────────────────────────────────────────────────
 

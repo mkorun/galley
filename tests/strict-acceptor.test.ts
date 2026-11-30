@@ -1,21 +1,22 @@
-import { expect, test } from 'bun:test'
-import galley, { GalleyDiagnosticError, lint, parse, locate } from '../index.js'
-import { readContexts } from '../compiler/context.js'
-import { stripText, textPosition } from '../compiler/text.js'
-import { render } from './helpers.js'
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import galley, { GalleyDiagnosticError, lint, parse, locate } from '../index.ts'
+import { readContexts } from '../compiler/context.ts'
+import { stripText, textPosition } from '../compiler/text.ts'
+import { render } from './helpers.ts'
 
 const refuse = async (source: string, code = 'G3014', options = {}) => {
-	await expect(galley(source, options), source).rejects.toThrow(code)
+	await assert.rejects(galley(source, options), { message: new RegExp(RegExp.escape(code)) }, source)
 }
 
 test('G-1/G-2: valid quoted angles stop; K1–K3 and malformed attributes are G3014', async () => {
-	await expect(render('<a title="a < b" href="{ u }">', { u: 'javascript:x' })).rejects.toThrow('G5001')
+	await assert.rejects(render('<a title="a < b" href="{ u }">', { u: 'javascript:x' }), { message: /G5001/ })
 	for (const source of ['<a/href="{ u }">', '<a title="x"/href="{ u }">', '<a title="x"href="{ u }">', '<a x"y="x">', '<a=x>', '<a =x>', '<a x=a=b>', '<a x=`v`>', '<a x=>', '<a / >', '<a\0>', '<a x\0>', '</a\0>', '</a/ >']) await refuse(source)
-	for (const source of ['<a hidden href="{ u }">', '<a title=x href="{ u }">', '<a href\n=\n"{ u }">']) await expect(render(source, { u: 'javascript:x' })).rejects.toThrow('G5001')
+	for (const source of ['<a hidden href="{ u }">', '<a title=x href="{ u }">', '<a href\n=\n"{ u }">']) await assert.rejects(render(source, { u: 'javascript:x' }), { message: /G5001/ })
 })
 
 test('G-8: comments and text elements do not hide the following checked URL', async () => {
-	for (const prefix of ['<!-- <b x=" -->', '<script>if(a<b)t="</script>', '<style>a <b x="</style>', '<textarea>a <b x="</textarea>', '<title>a <b x="</title>']) await expect(render(`${prefix}<a title='a < b' href="{ u }">`, { u: 'javascript:x' })).rejects.toThrow('G5001')
+	for (const prefix of ['<!-- <b x=" -->', '<script>if(a<b)t="</script>', '<style>a <b x="</style>', '<textarea>a <b x="</textarea>', '<title>a <b x="</title>']) await assert.rejects(render(`${prefix}<a title='a < b' href="{ u }">`, { u: 'javascript:x' }), { message: /G5001/ })
 })
 
 test('G-5/G-15: output and snippets only stand in text or quoted values', async () => {
@@ -29,40 +30,40 @@ test('G-14: blocks preserve structure and whitespace is a forward fact', async (
 	for (const source of ['<a data-x {#if p}title="x"{/if} ="{ u }">', '<a data-x {#if p}href{/if} ="{ u }">', '<a {#if p}hidden{/if}href="{ u }">', '<a{#if p}b{/if}>', '<a hidden {@const n = 1} ="x">', '<a hidden {#snippet s()}x{/snippet}="x">']) await refuse(source)
 	for (const source of ['{#if p}<a title="x"{/if}>', '<a {#each xs as x} title="{/each}>', '<a title="{#if p}" href="{/if}">', '<a {#if p}>{:else}>{/if}']) await refuse(source, 'G3010')
 	for (const p of [true, false]) {
-		expect(await render('<a{#if p} title="x"{/if}{#if q} hidden{/if}>', { p, q: true })).toContain(' hidden>')
-		expect(await render('<a {#if p}hidden {:else}title="x" {/if}href="/ok">', { p })).toContain('href="/ok"')
+		assert.ok((await render('<a{#if p} title="x"{/if}{#if q} hidden{/if}>', { p, q: true })).includes(' hidden>'))
+		assert.ok((await render('<a {#if p}hidden {:else}title="x" {/if}href="/ok">', { p })).includes('href="/ok"'))
 	}
-	expect(await render('<a{#each xs as x} title="{ x }"{/each}>', { xs: [1, 2] })).toBe('<a title="1" title="2">')
+	assert.strictEqual(await render('<a{#each xs as x} title="{ x }"{/each}>', { xs: [1, 2] }), '<a title="1" title="2">')
 	await refuse('<a x={@partial p.sort}>', 'G3011', { includes: { import: async () => '"v"' } })
 	await refuse('{@partial p.sort}', 'G3011', { includes: { import: async () => '<a ' } })
 })
 
 test('G-17/G-22: preserving recursion is independent of call order; context-changing recursion refuses', async () => {
 	const s = '{#snippet s(v)}{ v.n }{#if v.next}{@render s(v.next)}{/if}{/snippet}'
-	for (const body of ['<p>{@render s(a)}</p><a href="{@render s(a)}">', '<a href="{@render s(a)}"><p>{@render s(a)}</p>']) expect(await render(s + body, { a: { n: 'x', next: { n: 'y' } } })).toContain('xy')
+	for (const body of ['<p>{@render s(a)}</p><a href="{@render s(a)}">', '<a href="{@render s(a)}"><p>{@render s(a)}</p>']) assert.ok((await render(s + body, { a: { n: 'x', next: { n: 'y' } } })).includes('xy'))
 	for (const source of ['{#snippet s()}<svg>{@render s()}</svg>{/snippet}{@render s()}', '{#snippet s()}<a title="{@render s()}">{/snippet}{@render s()}', '{#snippet s()}<a {/snippet}{@render s()}']) await refuse(source, 'G3011')
 	const quoted = '{#snippet s(v)}a &lt;b { v }{/snippet}<p title="{@render s(u)}">{@js}return ""{@js}'
-	expect(await render(quoted, { u: 'x' }, { allowCode: true })).toBe('<p title="a &lt;b x">')
+	assert.strictEqual(await render(quoted, { u: 'x' }, { allowCode: true }), '<p title="a &lt;b x">')
 })
 
 test('G-19: end tags have a literal name, whitespace and >, without attributes', async () => {
 	for (const source of ['</a { u } title="><a href=\'{ v }\'>', '</a x={ u }"><a href="{ v }">', '</a { u } title="><a { v }>', '</a x>', '</a/>', '</a "x">']) await refuse(source)
-	expect(await render('</A \n>')).toBe('</A \n>')
+	assert.strictEqual(await render('</A \n>'), '</A \n>')
 })
 
 test('G-20/G-22: no deletion can complete a stray <; parser joins lexical removal seams', async () => {
 	for (const source of ['< <meta content="{ a }">a href="{ u }">', '<{#if p}{/if}\n<!-- c -->\na href="{ u }">', '<{#if p}meta content="{ a }"{/if}>', '<\n<!-- c -->a href="{ u }">']) await refuse(source)
 	await refuse('{@partial p.sort}a href="{ u }">', 'G3014', { includes: { import: async () => '<\n<!-- c -->' } })
-	expect(await render('<a<galley:config>x</galley:config> href="{ u }">', { u: '/ok' })).toBe('<a href="/ok">')
-	expect(await render('<style>\\{ color: red }</style>')).toBe('<style>{ color: red }</style>')
-	expect(parse({ id: 'join', text: 'a\\{b}c' }).children).toHaveLength(1)
+	assert.strictEqual(await render('<a<galley:config>x</galley:config> href="{ u }">', { u: '/ok' }), '<a href="/ok">')
+	assert.strictEqual(await render('<style>\\{ color: red }</style>'), '<style>{ color: red }</style>')
+	assert.strictEqual(parse({ id: 'join', text: 'a\\{b}c' }).children.length, 1)
 })
 
 test('rules 1/7/8: comments and declarations are whole, and text end tags cannot straddle a template tag', async () => {
 	for (const source of ['a < b', '<?xml?>', '<![CDATA[x]]>', '<!foo>', 'x<!-->y', 'x<!--> -->y', 'x<!--->y', 'x<!--x--!>y', 'x<!--x', '<!DOCTYPE>', '<!DOCTYPEhtml>', '<!DOCTYPE html', '<!DOCTYPE <x>>', '<title>a</tit{ x }le></title>', '<script><!{ x }</script>', '<style>x</style x>']) await refuse(source)
 	for (const source of ['x<!-- { x } -->', 'x<!-- {#if p}x{/if} -->', '<!DOCTYPE { x }>']) await refuse(source, 'G3013')
 	await refuse('<script><!--<script></script>', 'G3013')
-	for (const source of ['<!doctype html><p>x</p>', 'x<!---->y', 'x<!---x-->y', '<title>a<b>{ x }</title>']) expect(await render(source, { x: 'X' })).toContain('>')
+	for (const source of ['<!doctype html><p>x</p>', 'x<!---->y', 'x<!---x-->y', '<title>a<b>{ x }</title>']) assert.ok((await render(source, { x: 'X' })).includes('>'))
 	await refuse('<script>a<!x{ x }</script>', 'G3018')
 	for (const source of ['<a', '<a href="', '<title>x', '<script>x']) await refuse(source, 'G3012')
 	await refuse('<a x="', 'G3012')
@@ -71,9 +72,9 @@ test('rules 1/7/8: comments and declarations are whole, and text end tags cannot
 test('records expose each insertion place and snippets keep their URL/metadata contracts', async () => {
 	const ast = readContexts(parse({ id: 'places', text: '{ a }<title>{ b }</title><a href="{ c }" title=\'{ d }\'>' }))
 	const places = ast.children.flatMap(node => node.kind === 'output' ? [node.slot?.place] : [])
-	expect(places).toEqual(['text', 'text:title', 'attr:a.href', 'attr:a.title'])
-	expect(await lint('{@partial p.sort}<a hidden{@partial q.sort}>')).toEqual([])
-	expect(await render('<a hidden{@partial p.sort}>', {}, { includes: { import: async () => ' title="x"' } })).toBe('<a hidden title="x">')
+	assert.deepStrictEqual(places, ['text', 'text:title', 'attr:a.href', 'attr:a.title'])
+	assert.deepStrictEqual(await lint('{@partial p.sort}<a hidden{@partial q.sort}>'), [])
+	assert.strictEqual(await render('<a hidden{@partial p.sort}>', {}, { includes: { import: async () => ' title="x"' } }), '<a hidden title="x">')
 })
 
 test('G-12/G-21: foreign integration points admit text only and counts never underflow', async () => {
@@ -83,52 +84,52 @@ test('G-12/G-21: foreign integration points admit text only and counts never und
 		await refuse(`<${foreign}><${owner}>{@js}return ""{@js}</${owner}></${foreign}>`, 'G3013', { allowCode: true })
 		const source = `<${foreign}><${owner}>{ v }</${owner}></${foreign}>`
 		if (owner === 'script' || owner === 'style') await refuse(source, 'G3013')
-		else expect(await render(source, { v: '<c>' })).toBe(source.replace('{ v }', '&lt;c&gt;'))
+		else assert.strictEqual(await render(source, { v: '<c>' }), source.replace('{ v }', '&lt;c&gt;'))
 	}
 	for (const source of ['<svg><desc><p></svg></p></desc><style><b><a href="{ u }">', '<svg><foreignObject><div></svg></div></foreignObject><style><b>', '<math><mtext><p></math></p></mtext><style><b>']) await refuse(source, 'G3013')
-	for (const source of ['<svg/><style>a<b</style>', '<math /><style>a<b</style>', '<svg><svg/></svg><style>a<b</style>', '<svg><math></math></svg></svg></math><style>a<b</style>', '</svg><style>a<b</style>', '<svg></svg ><script>if(a<b)x()</script>', '<svg><desc/><path/></svg>', '<math><mi/></math>']) expect(await render(source)).toBe(source)
+	for (const source of ['<svg/><style>a<b</style>', '<math /><style>a<b</style>', '<svg><svg/></svg><style>a<b</style>', '<svg><math></math></svg></svg></math><style>a<b</style>', '</svg><style>a<b</style>', '<svg></svg ><script>if(a<b)x()</script>', '<svg><desc/><path/></svg>', '<math><mi/></math>']) assert.strictEqual(await render(source), source)
 	await refuse('<svg><svg></svg><style>a<b</style></svg>', 'G3013')
 	await refuse('<svg><math></svg><style>a<b</style>', 'G3013')
 	await refuse('<svg><desc></descx></desc></svg>', 'G3013')
-	expect(await render('{#snippet s(v)}{ v }{/snippet}<svg><title>{@render s(t)}</title></svg>', { t: 'X' })).toBe('<svg><title>X</title></svg>')
+	assert.strictEqual(await render('{#snippet s(v)}{ v }{/snippet}<svg><title>{@render s(t)}</title></svg>', { t: 'X' }), '<svg><title>X</title></svg>')
 })
 
 test('G-22/G-23 rule 9: refuse text self-closing and col only while template count is positive', async () => {
 	for (const source of ['<svg><title/></svg>', '<svg><style/></svg>', '<title/>', '<select>', '<frameset>', '<plaintext>', '<template><col><title></template><a href="{ u }">x</a></title>', '<template><template></template><col>', '<template>{#if p}</template>{/if}<col>']) await refuse(source, source.includes('{#if') ? 'G3010' : 'G3013')
-	for (const source of ['<table><colgroup><col></colgroup></table>', '<col>', '</template><col>', '<template></template><col>']) expect(await render(source)).toBe(source)
+	for (const source of ['<table><colgroup><col></colgroup></table>', '<col>', '</template><col>', '<template></template><col>']) assert.strictEqual(await render(source), source)
 	await refuse('<template><col/>', 'G3013')
 })
 
 test('G3015 rule 14: references before the first template tag refuse, settled prefixes keep &', async () => {
 	for (const prefix of ['java&#115;', '&#0;', '&#0x6a;', 'a&amp;', '&', 'javascript:&x']) await refuse(`<a href="${prefix}{ u }">`, 'G3015')
-	for (const source of ['<a href="/x?a=1&amp;b={ v }">', '<a href="https://host/?a=1&amp;b={ v }">', '<a href="#{ v }&amp;x">']) expect(await render(source, { v: 'x' })).toContain('x')
-	expect(await render('<a href="&amp;static">')).toBe('<a href="&amp;static">')
+	for (const source of ['<a href="/x?a=1&amp;b={ v }">', '<a href="https://host/?a=1&amp;b={ v }">', '<a href="#{ v }&amp;x">']) assert.ok((await render(source, { v: 'x' })).includes('x'))
+	assert.strictEqual(await render('<a href="&amp;static">'), '<a href="&amp;static">')
 })
 
 test('URL sources: escaped &, raw/JS &, and references after a template tag have distinct admission', async () => {
-	for (const u of ['&Tab;javascript:x', '<x>', '"x', "'x"]) expect(await render('<a href="{ u }">', { u })).toContain('&')
-	for (const source of ['<a href="{ a }&#58;{ b }">', '<a href="{ a }&amp;{ b }">', '{#snippet s(v)}{ v }&#58;{/snippet}<a href="{@render s(a)}{ b }">']) await expect(render(source, { a: 'javascript', b: 'x' })).rejects.toThrow('G5001')
-	await expect(render('<a href="{@raw a}">', { a: 'x&amp;' })).rejects.toThrow('G5001')
-	await expect(render('<a href="{@js}return "x&amp;"{@js}">', {}, { allowCode: true })).rejects.toThrow('G5001')
-	expect(await render('<a href="{ a }&amp;{ b }">', { a: '/x', b: 'y' })).toBe('<a href="/x&amp;y">')
-	expect(await render('<a href="java{ a }script:x">', { a: '' })).toBe('<a href="javascript:x">')
-	await expect(render('<a href="java{ a }script:{ b }">', { a: '', b: 'x' })).rejects.toThrow('G5001')
-	await expect(render('<a href="{ a }&amp;{ b }">', { a: 'x', b: '' })).rejects.toThrow('G5001')
-	for (const u of ['', null, undefined, []]) await expect(render('<a href="javascript:{ u }">', { u })).rejects.toThrow('G3015')
-	expect(await render('{#snippet empty()}{/snippet}<a href="javascript:{@render empty()}">')).toBe('<a href="javascript:">')
-	await expect(render('<a href="\x01 \x1fjava\tscr\nip\rt{ u }">', { u: ':x' })).rejects.toThrow('G5001')
+	for (const u of ['&Tab;javascript:x', '<x>', '"x', "'x"]) assert.ok((await render('<a href="{ u }">', { u })).includes('&'))
+	for (const source of ['<a href="{ a }&#58;{ b }">', '<a href="{ a }&amp;{ b }">', '{#snippet s(v)}{ v }&#58;{/snippet}<a href="{@render s(a)}{ b }">']) await assert.rejects(render(source, { a: 'javascript', b: 'x' }), { message: /G5001/ })
+	await assert.rejects(render('<a href="{@raw a}">', { a: 'x&amp;' }), { message: /G5001/ })
+	await assert.rejects(render('<a href="{@js}return "x&amp;"{@js}">', {}, { allowCode: true }), { message: /G5001/ })
+	assert.strictEqual(await render('<a href="{ a }&amp;{ b }">', { a: '/x', b: 'y' }), '<a href="/x&amp;y">')
+	assert.strictEqual(await render('<a href="java{ a }script:x">', { a: '' }), '<a href="javascript:x">')
+	await assert.rejects(render('<a href="java{ a }script:{ b }">', { a: '', b: 'x' }), { message: /G5001/ })
+	await assert.rejects(render('<a href="{ a }&amp;{ b }">', { a: 'x', b: '' }), { message: /G5001/ })
+	for (const u of ['', null, undefined, []]) await assert.rejects(render('<a href="javascript:{ u }">', { u }), { message: /G3015/ })
+	assert.strictEqual(await render('{#snippet empty()}{/snippet}<a href="javascript:{@render empty()}">'), '<a href="javascript:">')
+	await assert.rejects(render('<a href="\x01 \x1fjava\tscr\nip\rt{ u }">', { u: ':x' }), { message: /G5001/ })
 })
 
 test('G-16/G-18: JS-discarded data snippets keep metadata captures local', async () => {
 	const source = '{#snippet s(v)}<meta content="{ v }">{/snippet}<meta content="{@js}s("x");return ""{@js}{ value }">'
-	await expect(render(source, {}, { allowCode: true })).resolves.toBe('')
-	await expect(render(source, { value: 'A' }, { allowCode: true })).resolves.toBe('<meta content="A">')
-	await expect(render(source, {}, { allowCode: true, stripEmptyMeta: false })).resolves.toBe('<meta content="">')
+	assert.strictEqual(await render(source, {}, { allowCode: true }), '')
+	assert.strictEqual(await render(source, { value: 'A' }, { allowCode: true }), '<meta content="A">')
+	assert.strictEqual(await render(source, {}, { allowCode: true, stripEmptyMeta: false }), '<meta content="">')
 })
 
 test('G-23 self-closing template starts still count because HTML ignores their closing flag', async () => {
 	for (const source of ['<template/><col><title></template><a href="{ u }">x</a></title>', '<template/><col>', '<template><template/></template><col>', '<svg><p><template/></svg><col>']) await refuse(source, 'G3013')
-	for (const source of ['<template/></template><col>', '<template><template/></template></template><col>']) expect(await render(source)).toBe(source)
+	for (const source of ['<template/></template><col>', '<template><template/></template></template><col>']) assert.strictEqual(await render(source), source)
 })
 
 test('G-28: each entry, missing else, tag/quote identities and math count stay distinct', async () => {
@@ -139,18 +140,18 @@ test('G-28: each entry, missing else, tag/quote identities and math count stay d
 		'<a href="/safe{#if p}" href="{/if}{ u }">',
 		'{#if p}<math>{/if}<style><b><a href="{ u }">x</a></style>',
 		'<a title=abc{#if p}{/if}>',
-	]) await expect(galley(source), source).rejects.toThrow(/G301[04]/)
+	]) await assert.rejects(galley(source), { message: /G301[04]/ }, source)
 })
 
 test('G-28: snippet variants retain whether URL writes are checked', async () => {
 	const source = '{#snippet s(v)}{ v }{/snippet}<a href="/x/{@render s(u)}">a</a><a href="{@render s(u)}">b</a>'
-	await expect(render(source, { u: 'javascript:x' })).rejects.toThrow('G5001')
+	await assert.rejects(render(source, { u: 'javascript:x' }), { message: /G5001/ })
 })
 
 test('G-28: strip removes trailing static spaces only from the final root text', async () => {
-	expect(await render('{#if p}<b>  {/if}', { p: true }, { strip: true })).toBe('<b>  ')
-	expect(await render('{@partial p.sort}', {}, { strip: true, includes: { import: async () => '<b>  ' } })).toBe('<b>  ')
-	expect(await render('<b>  ', {}, { strip: true })).toBe('<b>')
+	assert.strictEqual(await render('{#if p}<b>  {/if}', { p: true }, { strip: true }), '<b>  ')
+	assert.strictEqual(await render('{@partial p.sort}', {}, { strip: true, includes: { import: async () => '<b>  ' } }), '<b>  ')
+	assert.strictEqual(await render('<b>  ', {}, { strip: true }), '<b>')
 })
 
 test('G-30: refusals locate the offending character and bound their excerpts', async () => {
@@ -177,26 +178,26 @@ test('G-30: refusals locate the offending character and bound their excerpts', a
 	for (const [source, offending, options] of cases) {
 		try { await galley(source, options); throw new Error('Expected refusal') }
 		catch (error) {
-			expect(error).toBeInstanceOf(GalleyDiagnosticError)
+			assert.ok(error instanceof GalleyDiagnosticError)
 			const diagnostic = (error as GalleyDiagnosticError).diagnostic
-			expect(locate(diagnostic.span.source, diagnostic.span.start)).toEqual(locate({ id: '', text: source }, source.indexOf(offending)))
-			expect((error as Error).message.length).toBeLessThan(650)
+			assert.deepStrictEqual(locate(diagnostic.span.source, diagnostic.span.start), locate({ id: '', text: source }, source.indexOf(offending)))
+			assert.ok((error as Error).message.length < 650)
 		}
 	}
-	await expect(galley('a\n{@partial p.sort}', { includes: { import: async () => 'ok\n < b' } })).rejects.toThrow('./p.sort:2:2')
+	await assert.rejects(galley('a\n{@partial p.sort}', { includes: { import: async () => 'ok\n < b' } }), { message: /\.\/p\.sort:2:2/ })
 })
 
 test('G-30: context mismatches name every foreign and template count', async () => {
 	for (const tag of ['svg', 'math', 'template']) {
-		await expect(galley(`{#if p}<${tag}>{/if}`)).rejects.toThrow(`${tag}=1`)
+		await assert.rejects(galley(`{#if p}<${tag}>{/if}`), { message: new RegExp(RegExp.escape(`${tag}=1`)) })
 	}
 })
 
 
 test('G-30: source tracking preserves the order of static strip transformations', async () => {
-	expect(await render('a \n \t<b> \n \t', {}, { strip: true })).toBe('a<b>')
-	expect(await render('{#if p}a \n \t<b> \n \t{/if}', { p: true }, { strip: true })).toBe('a<b>  \t')
-	await expect(galley('<a href="' + 'a'.repeat(5000) + '&{ u }">')).rejects.toThrow('G3015')
+	assert.strictEqual(await render('a \n \t<b> \n \t', {}, { strip: true }), 'a<b>')
+	assert.strictEqual(await render('{#if p}a \n \t<b> \n \t{/if}', { p: true }, { strip: true }), 'a<b>  \t')
+	await assert.rejects(galley('<a href="' + 'a'.repeat(5000) + '&{ u }">'), { message: /G3015/ })
 })
 
 test('G-30: the end of joined and stripped text retains its source boundary', () => {
@@ -204,23 +205,23 @@ test('G-30: the end of joined and stripped text retains its source boundary', ()
 	const node = parse(source).children[0]!
 	if (node.kind !== 'text') throw new Error('Expected one joined text node')
 	for (const text of [node, stripText(node, true)]) {
-		expect(textPosition(text, text.value.length)).toEqual({ source, start: source.text.length, end: source.text.length })
-		expect(textPosition(text, text.value.length - 1).start).toBe(source.text.length - 1)
+		assert.deepStrictEqual(textPosition(text, text.value.length), { source, start: source.text.length, end: source.text.length })
+		assert.strictEqual(textPosition(text, text.value.length - 1).start, source.text.length - 1)
 	}
 })
 
 test('G-31: a static snippet creates no URL checkpoint; dynamic and nested suffixes do', async () => {
 	for (const body of ['x&amp;y', 'ftp://x', '{ value }x&amp;y']) {
 		const source = `{#snippet q()}${body}{/snippet}{#snippet outer()}{@render q()}{/snippet}<a href="{@render outer()}">x</a>`
-		expect(await render(source)).toBe('<a href="' + body.replace('{ value }', '') + '">x</a>')
+		assert.strictEqual(await render(source), '<a href="' + body.replace('{ value }', '') + '">x</a>')
 	}
 	const source = '{#snippet q(v)}{ v }script:x{/snippet}<a href="{@render q(u)}">'
-	await expect(render(source, { u: 'java' })).rejects.toThrow('G5001')
+	await assert.rejects(render(source, { u: 'java' }), { message: /G5001/ })
 })
 
 test('G-31: reader folds only ASCII names and cut foreign end tags give rule 8', async () => {
 	const source = 'a <lin\u212A href="{ a }">b'
-	expect(await render(source)).toBe('a <lin\u212A href="">b')
+	assert.strictEqual(await render(source), 'a <lin\u212A href="">b')
 	await refuse('<svg><title>a</ti{ x }tle></svg>', 'G3014')
 	await refuse('<svg><TITLE>a</TI{ x }TLE></svg>', 'G3014')
 })
@@ -229,21 +230,21 @@ test('G-31: forbidden static URL starts fail at compile with specific help', asy
 	for (const source of ['<script src="//cdn.example.org/{ file }"></script>', '<img src="data:image/png;base64,{ b }">', '<a href="javascript:{ u }">', '<a href="javascript:&amp;{ u }">']) {
 		try { await galley(source); throw new Error('Expected compile refusal') }
 		catch (error) {
-			expect(error).toBeInstanceOf(GalleyDiagnosticError)
+			assert.ok(error instanceof GalleyDiagnosticError)
 			const diagnostic = (error as GalleyDiagnosticError).diagnostic
-			expect(diagnostic.code).toBe('G3015')
-			expect(diagnostic.help).toContain('relative URL')
-			expect(diagnostic.help).not.toContain('reference')
+			assert.strictEqual(diagnostic.code, 'G3015')
+			assert.ok(diagnostic.help.includes('relative URL'))
+			assert.ok(!diagnostic.help.includes('reference'))
 		}
 	}
-	expect(await render('<a href="ftp://static">')).toBe('<a href="ftp://static">')
+	assert.strictEqual(await render('<a href="ftp://static">'), '<a href="ftp://static">')
 })
 
 test('G-31: G5001 names only the reason that applies', async () => {
-	await expect(render('<a href="{ u }">', { u: 'ftp://x' })).rejects.toThrow('relative one')
-	await expect(render('<a href="{ u }">', { u: 'ftp://x' })).rejects.not.toThrow('undecided')
-	await expect(render('<a href="{ a }&amp;{ b }">', { a: 'x', b: 'y' })).rejects.toThrow('& before a settled prefix is undecided')
-	await expect(render('<a href="{ a }&amp;{ b }">', { a: 'x', b: 'y' })).rejects.not.toThrow('relative one')
+	await assert.rejects(render('<a href="{ u }">', { u: 'ftp://x' }), { message: /relative one/ })
+	await assert.rejects(render('<a href="{ u }">', { u: 'ftp://x' }), (error: Error) => !/undecided/.test(error.message))
+	await assert.rejects(render('<a href="{ a }&amp;{ b }">', { a: 'x', b: 'y' }), { message: /& before a settled prefix is undecided/ })
+	await assert.rejects(render('<a href="{ a }&amp;{ b }">', { a: 'x', b: 'y' }), (error: Error) => !/relative one/.test(error.message))
 })
 
 test('G-25: spaced partial directives give G4002 before expansion or strip', async () => {
@@ -253,24 +254,24 @@ test('G-25: spaced partial directives give G4002 before expansion or strip', asy
 		await refuse('a{@ partial p.sort}b', 'G4002', { strip, includes })
 		await refuse('{@\tpartial p.sort}', 'G4002', { strip, includes })
 	}
-	expect(loaded).toBe(false)
-	expect(await render('a{@partial p.sort}b', {}, { includes })).toBe('aLOADEDb')
+	assert.strictEqual(loaded, false)
+	assert.strictEqual(await render('a{@partial p.sort}b', {}, { includes }), 'aLOADEDb')
 })
 
 test('G-26: lint resolves partials before the same context and strip checks as galley', async () => {
 	for (const strip of [false, true]) {
 		const options = { strip, includes: { import: async () => ' title="x" ' } }
 		const source = '<a hidden{@partial p.sort}href="/ok">'
-		expect(await lint(source, options)).toEqual([])
-		await expect(galley(source, options)).resolves.toBeDefined()
+		assert.deepStrictEqual(await lint(source, options), [])
+		assert.notStrictEqual(await galley(source, options), undefined)
 	}
 	const options = { includes: { import: async () => '<a href="' } }
-	expect((await lint('{@partial p.sort}', options)).map(item => item.code)).toEqual(['G3011'])
+	assert.deepStrictEqual((await lint('{@partial p.sort}', options)).map(item => item.code), ['G3011'])
 	await refuse('{@partial p.sort}', 'G3011', options)
-	expect((await lint('{@partial p.sort}', { includes: { import: async () => '{@js}return 1{@js}' } })).map(item => item.code)).toEqual(['G3004'])
-	expect((await lint('{@partial p.sort}', { includes: { import: async () => '{:else}' } })).map(item => item.code)).toEqual(['G2002'])
-	await expect(lint('{@partial p.sort}', { includes: { import: async () => { throw new Error('resolver failed') } } })).rejects.toThrow('resolver failed')
-	expect(await lint('{:else}', { includes: { import: async () => '' } })).toHaveLength(1)
+	assert.deepStrictEqual((await lint('{@partial p.sort}', { includes: { import: async () => '{@js}return 1{@js}' } })).map(item => item.code), ['G3004'])
+	assert.deepStrictEqual((await lint('{@partial p.sort}', { includes: { import: async () => '{:else}' } })).map(item => item.code), ['G2002'])
+	await assert.rejects(lint('{@partial p.sort}', { includes: { import: async () => { throw new Error('resolver failed') } } }), { message: /resolver failed/ })
+	assert.strictEqual((await lint('{:else}', { includes: { import: async () => '' } })).length, 1)
 })
 
 test('G-27: JS specialises only lexically visible snippets, including ancestor and shadowed names', async () => {
@@ -278,21 +279,21 @@ test('G-27: JS specialises only lexically visible snippets, including ancestor a
 		'{#if false}{#snippet s()}a < b{/snippet}{/if}',
 		'{#each xs as x}{#snippet s()}a < b{/snippet}{/each}',
 		'{#snippet outer()}{#snippet s()}a < b{/snippet}{/snippet}',
-	]) expect(await render(body + '{@js}return 1{@js}', {}, { allowCode: true })).toBe('1')
+	]) assert.strictEqual(await render(body + '{@js}return 1{@js}', {}, { allowCode: true }), '1')
 	const shadowed = '{#snippet s()}a < b{/snippet}{#if p}{#snippet s()}OK{/snippet}{@js}return s(){@js}{/if}'
-	expect(await render(shadowed, { p: true }, { allowCode: true })).toBe('OK')
+	assert.strictEqual(await render(shadowed, { p: true }, { allowCode: true }), 'OK')
 	const ancestor = '{#snippet s()}OK{/snippet}{#if p}{@js}return s(){@js}{/if}'
-	expect(await render(ancestor, { p: true }, { allowCode: true })).toBe('OK')
+	assert.strictEqual(await render(ancestor, { p: true }, { allowCode: true }), 'OK')
 	await refuse('<p title="{#snippet s(v)}a < b { v }{/snippet}{@render s(u)}"></p>{@js}return s("x"){@js}', 'G3014', { allowCode: true })
 })
 
 test('G-27: config removal precedes standalone comment recognition on its line', async () => {
-	expect(await render('  <galley:config>{}</galley:config><!-- comment -->')).toBe('')
-	expect(await render('before\r\n  <galley:config>{}</galley:config><!-- comment -->')).toBe('before')
+	assert.strictEqual(await render('  <galley:config>{}</galley:config><!-- comment -->'), '')
+	assert.strictEqual(await render('before\r\n  <galley:config>{}</galley:config><!-- comment -->'), 'before')
 	for (const comment of ['<!-- comment -->', '<!-- {#if p}x{/if} -->']) {
-		expect(await render('<galley:config>{}</galley:config>' + comment + '\nafter')).toBe('after')
-		expect(await render('before\n<galley:config>{}</galley:config>' + comment)).toBe('before')
-		expect(await render('inline<galley:config>{}</galley:config><!-- comment -->')).toBe('inline<!-- comment -->')
+		assert.strictEqual(await render('<galley:config>{}</galley:config>' + comment + '\nafter'), 'after')
+		assert.strictEqual(await render('before\n<galley:config>{}</galley:config>' + comment), 'before')
+		assert.strictEqual(await render('inline<galley:config>{}</galley:config><!-- comment -->'), 'inline<!-- comment -->')
 	}
 })
 
@@ -316,8 +317,8 @@ test('G-27: render, blocks and partials immediately after = have their own diagn
 test('G-27: empty metadata removes only preceding static whitespace', async () => {
 	for (const tag of ['meta content', 'link href']) {
 		const [name, attribute] = tag.split(' ')
-		expect(await render(`{ x } \t<${name} ${attribute}="{ a }">\n`, { x: 'keep  ', a: '' })).toBe('keep  ')
-		expect(await render(`before \t<${name} ${attribute}="{ a }">\nafter`)).toBe('beforeafter')
+		assert.strictEqual(await render(`{ x } \t<${name} ${attribute}="{ a }">\n`, { x: 'keep  ', a: '' }), 'keep  ')
+		assert.strictEqual(await render(`before \t<${name} ${attribute}="{ a }">\nafter`), 'beforeafter')
 	}
 })
 
@@ -353,10 +354,10 @@ test('G-24: animation attributes supplied by snippets and partials also refuse',
 test('G-24: static animation values and ordinary dynamic attributes still compile', async () => {
 	for (const tag of ['set', 'animate', 'animateMotion', 'animateTransform']) {
 		const source = `<svg><${tag} attributeName="href" to="/safe" from="/old" by="1" values="/a;/b" dur="{ time }"/></svg>`
-		expect(await render(source, { time: 2 })).toBe(source.replace('{ time }', '2'))
+		assert.strictEqual(await render(source, { time: 2 }), source.replace('{ time }', '2'))
 	}
-	expect(await render('<set {#if p}to="x"{/if}>', { p: true })).toBe('<set to="x">')
-	expect(await render('<svg><set {@partial attrs.sort}/></svg>', {}, { includes: { import: async () => ' to="x"' } })).toBe('<svg><set  to="x"/></svg>')
+	assert.strictEqual(await render('<set {#if p}to="x"{/if}>', { p: true }), '<set to="x">')
+	assert.strictEqual(await render('<svg><set {@partial attrs.sort}/></svg>', {}, { includes: { import: async () => ' to="x"' } }), '<svg><set  to="x"/></svg>')
 })
 
 
@@ -368,5 +369,5 @@ test('G-32: every review bypass keeps its refusal or URL checkpoint', async () =
 		['{#snippet s(u)}<style><b><a href="{ u }">x</a></style>{/snippet}{@render s(a)}<math>{@render s(u)}</math>', 'G3018'],
 		['{#snippet s(u)}<col><title></template><a href="{ u }">x</a></title>{/snippet}<table>{@render s(a)}</table><template>{@render s(u)}', 'G3013'],
 	]
-	for (const [source, code] of cases) await expect(render(source, { u: 'javascript:x', a: '/ok', p: true })).rejects.toThrow(code)
+	for (const [source, code] of cases) await assert.rejects(render(source, { u: 'javascript:x', a: '/ok', p: true }), { message: new RegExp(RegExp.escape(code)) })
 })

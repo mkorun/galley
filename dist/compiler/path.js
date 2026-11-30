@@ -1,4 +1,4 @@
-import { fail, failSyntax, span } from './diagnostics.js';
+import { fail, failSyntax, span } from "./diagnostics.js";
 const isStart = (code) => (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 36;
 const isSpecial = (code) => isStart(code) || (code >= 48 && code <= 57) || code === 58 || code === 43 || code === 45;
 /** A number the template writes, in brackets or as a literal: without a leading zero, and within Number.MAX_SAFE_INTEGER as written. */

@@ -1,4 +1,4 @@
-import type { Fixture } from './model.js'
+import type { Fixture } from './model.ts'
 export interface Observation { decoded: string[]; slots: string[] }
 export interface Result { phase: 'render' | 'compile'; output?: string; error?: string }
 export interface Violation { component: string; kind: string; cause: string }

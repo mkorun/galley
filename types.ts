@@ -1,1 +1,1 @@
-export type * from './compiler/types.js'
+export type * from './compiler/types.ts'

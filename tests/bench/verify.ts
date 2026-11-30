@@ -15,7 +15,7 @@ const data = {
 	links: Array.from({ length: 50 }, (_, i) => ({ t: `Link ${i} "x"`, u: i % 2 ? `https://example.org/p/${i}` : `/local/${i}?a=1&b=2`, i })),
 }
 
-const candidate = (await import('../../index.js')).default
+const candidate = (await import('../../index.ts')).default
 const E=(value: unknown)=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'})[c]!)
 const expected: Record<string,string> = {
  base: '<html lang="de"><head><meta charset="utf-8"></head><body><h1 title="'+E(data.title)+'">'+E(data.title)+'<em>D</em></h1></body></html>',

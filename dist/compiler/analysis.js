@@ -1,4 +1,4 @@
-import { LOOP_METADATA } from './ast.js';
+import { LOOP_METADATA } from "./ast.js";
 const collectExpressionMetadata = (expression, used) => {
     if (expression.kind === 'path') {
         if (LOOP_METADATA.includes(expression.root))

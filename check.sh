@@ -14,36 +14,61 @@ require_clean_tree() {
 release=false
 if [[ $# -eq 1 && $1 == --release ]]; then
   require_clean_tree
-  if ! command -v gitleaks >/dev/null; then
-    echo 'check.sh: --release requires gitleaks on PATH' >&2
-    exit 1
-  fi
   release=true
 elif [[ $# -ne 0 ]]; then
   echo 'usage: ./check.sh [--release]' >&2
   exit 2
 fi
 
-# Every test file lives directly in tests/ and ends in lowercase .test.ts.
+scan_secrets=false
+if command -v gitleaks >/dev/null; then
+  scan_secrets=true
+elif [[ $release == true ]]; then
+  echo 'check.sh: --release requires gitleaks on PATH' >&2
+  exit 1
+elif [[ -n ${CI+x} ]]; then
+  echo 'check.sh: CI requires gitleaks on PATH' >&2
+  exit 1
+fi
+
+if ! command -v node >/dev/null; then
+  echo 'check.sh: node is required on PATH (see engines.node in package.json)' >&2
+  exit 1
+fi
+node tests/support/check-node.cjs
+
+# Bun follows visible directory symlinks and discovers test dotfiles that the Node glob misses.
 find . \( -name node_modules -o -name .git \) -prune -o \
-  -type f \( -iname '*[._]test.*' -o -iname '*[._]spec.*' \) -print0 | (
+  \( -type f -o -type l \) -print0 | (
   status=0
   while IFS= read -r -d '' path; do
-    if [[ ! $path =~ ^\./tests/[^/]+\.test\.ts$ ]]; then
+    if [[ -L $path && -d $path ]]; then
+      [[ $path == */.* ]] && continue
+      printf 'check.sh: directory symlink can hide test files: %s\n' "$path" >&2
+      status=1
+    elif [[ $path =~ [._]([Tt][Ee][Ss][Tt]|[Ss][Pp][Ee][Cc])\.[^/]*$ ]] &&
+      [[ -L $path || ! $path =~ ^\./tests/[^./][^/]*\.test\.ts$ ]]; then
       printf 'check.sh: expected tests/<name>.test.ts, found %s\n' "$path" >&2
       status=1
     fi
   done
   exit "$status"
 )
-
 bash tests/support/check-release-tree.sh
 python3 tests/mutate-context.py --list
 bun run typecheck
 bun test --coverage
-bun run build
-git diff --exit-code -- dist
-if command -v gitleaks >/dev/null; then
+# Run files serially to keep the compiler growth probe from competing with other tests.
+node --test --test-concurrency=1 'tests/*.test.ts'
+# A sibling of dist keeps relative source map paths identical.
+(
+  build_dir=$(mktemp -d './.galley-build.XXXXXXXX')
+  trap 'rm -rf -- "$build_dir"' EXIT
+  bun run build --outDir "$build_dir"
+  git diff --no-index --exit-code -- dist "$build_dir"
+)
+bash tests/support/check-package.sh
+if [[ $scan_secrets == true ]]; then
   gitleaks_flags=(--redact --no-banner --log-level warn)
   gitleaks git . "${gitleaks_flags[@]}"
   gitleaks git . --pre-commit --staged "${gitleaks_flags[@]}"

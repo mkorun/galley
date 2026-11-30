@@ -1,4 +1,4 @@
-import type { Diagnostic, SourceFile, SourceSpan } from './types.js';
+import type { Diagnostic, SourceFile, SourceSpan } from './types.ts';
 export declare const span: (source: SourceFile, start: number, end: number) => SourceSpan;
 export declare const locate: (source: SourceFile, offset: number) => {
     line: number;
